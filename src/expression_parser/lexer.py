@@ -11,6 +11,7 @@ from expression_parser.tokens import Token, TokenType
 
 _WHITESPACE = " \t"
 _DIGITS = "0123456789"
+_OPERATORS = "+-*/"
 
 
 def tokenize(source: str) -> list[Token]:
@@ -31,9 +32,11 @@ def tokenize(source: str) -> list[Token]:
             tokens.append(number_token)
             position += len(number_token.lexeme)
             continue
-        raise ExpressionSyntaxError(
-            f"unrecognised character {character!r}", position
-        )
+        if character in _OPERATORS:
+            tokens.append(Token(TokenType.OPERATOR, character, position))
+            position += 1
+            continue
+        raise ExpressionSyntaxError(f"unrecognised character {character!r}", position)
     return tokens
 
 

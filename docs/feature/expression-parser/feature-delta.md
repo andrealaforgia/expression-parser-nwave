@@ -38,7 +38,7 @@ Source spec (SSOT): `/Users/andrealaforgia/dev/personal/nwave-relay-expression-p
 | Slice | Value statement | Status | Annotation | Justification |
 |-------|-----------------|--------|------------|---------------|
 | slice-01 | Developer passes a plain number string to `calculate` and gets the exact double back; empty or garbage input raises `SyntaxError` with a 0-based position — proving the full lexer → parser → evaluator pipeline works end-to-end | shipped | @walking-skeleton | First end-to-end vertical through all three pipeline stages; thin value accepted; every later slice extends this proven spine |
-| slice-02 | Developer computes everyday `+ - * /` formulas and gets textbook answers — precedence (`1 + 2 * 3` = 7) and left-associativity (`10 - 2 - 3` = 5) hold; `1 / 0` raises `DivisionByZero`, never Infinity | pending | | Ordered second: keystone abstraction — precedence-climbing grammar (expression/term levels) that slices 3-5 hook into; highest everyday value |
+| slice-02 | Developer computes everyday `+ - * /` formulas and gets textbook answers — precedence (`1 + 2 * 3` = 7) and left-associativity (`10 - 2 - 3` = 5) hold; `1 / 0` raises `DivisionByZero`, never Infinity | shipped | | Ordered second: keystone abstraction — precedence-climbing grammar (expression/term levels) that slices 3-5 hook into; highest everyday value |
 | slice-03 | Developer controls evaluation order with brackets (`(1 + 2) * 3` = 9) and negates any value including `--3` = 3; unary plus and empty brackets `()` are rejected as `SyntaxError` | pending | | Ordered third: extends the grammar with `primary`/`unary` levels that slice-04 (power) and slice-05 (function-call brackets) depend on |
 | slice-04 | Developer raises powers with predictable results — right-associativity (`2 ^ 3 ^ 2` = 512), `-2 ^ 2` = -4, `2 ^ -3` = 0.125, `0 ^ 0` = 1; a non-finite result (`10 ^ 1000`) raises `OverflowError`, never inf | pending | | Ordered fourth: requires unary negation from slice-03 to express the `-2^2` vs `2^-3` precedence contract; completes the operator set |
 | slice-05 | Developer calls `SQRT`/`ABS`/`CEIL`/`FLOOR` in any letter case and composes them (`SQRT(ABS(-16))` = 4); `SQRT(-1)` raises `DomainError`, unknown names raise `SyntaxError`; adding a new one-arg function is a one-line registry change | pending | | Ordered fifth: reuses bracket grouping from slice-03 for argument syntax; introduces the extensibility registry once the core grammar is stable |
@@ -302,7 +302,9 @@ Existing-system analysis: workspace has no `src/` directory and no prior feature
 
 ## Wave: DISTILL / [REF] Scenario List
 
-SSOT: `tests/acceptance/expression-parser/walking-skeleton.feature` (slice-01 only — atdd_pure per-slice JIT; future-slice scenarios ABSENT from disk, authored per-slice in DELIVER per this same contract). All scenarios active-RED (verified — see red-classification.md). Contract shape of every scenario: pure-function (D11).
+SSOT: per-slice `.feature` files under `tests/acceptance/expression-parser/` (atdd_pure per-slice JIT; future-slice scenarios ABSENT from disk, authored per-slice per this same contract). Current slice's scenarios active-RED at authoring (verified — see red-classification.md); shipped slices' scenarios GREEN. Contract shape of every scenario: pure-function (D11).
+
+**Slice-01** (`walking-skeleton.feature`, shipped 57ad5dc — GREEN):
 
 | Scenario | Tags | Real-Surface Binding |
 |---|---|---|
@@ -314,6 +316,23 @@ SSOT: `tests/acceptance/expression-parser/walking-skeleton.feature` (slice-01 on
 | Text after a complete formula is rejected at the leftover text | `@slice-01 @error @covers-R31 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
 
 Error-path ratio slice-01: 3/6 (50%, ≥40% mandate met). Error names bind per ADR-004 (`ExpressionSyntaxError.position`, 0-based).
+
+**Slice-02** (`milestone-2-arithmetic.feature`, active-RED): file-level `@feature-expression-parser @acceptance` per the hardened tag contract — pytest-bdd projects feature-level tags onto all scenarios so the DES contract gate's `-m acceptance` collects them.
+
+| Scenario | Tags | Real-Surface Binding |
+|---|---|---|
+| Multiplication is done before addition | `@slice-02 @covers-R37 @covers-R6 @covers-R8 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A product of two numbers is exact | `@slice-02 @covers-R6 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Division gives the exact fractional answer | `@slice-02 @covers-R7 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A chain of divisions is worked left to right | `@slice-02 @covers-R7 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A chain of subtractions is worked left to right | `@slice-02 @covers-R42 @covers-R9 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Subtracting twice takes each amount off in turn | `@slice-02 @covers-R9 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Dividing by zero is refused with a dedicated error | `@slice-02 @error @covers-R32 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A division by zero anywhere in the formula is refused | `@slice-02 @error @covers-R32 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A formula ending in an operator is rejected where the number is missing | `@slice-02 @error @covers-R29 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| An operator in place of a number is rejected at that operator | `@slice-02 @error @covers-R29 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+
+Error-path ratio slice-02: 4/10 (40%, mandate met). Position pins (DISTILL-owned, consistent with slice-01 empty-input-at-0): a dangling operator reports the offset where the missing operand was expected (`"2 +"` → 3, end of input); an operator found where an operand was expected reports that operator's own offset (`"2 * / 3"` → 4). Scope note: R32's bracketed variant `1 / (2 - 2)` needs slice-03 grammar — deferred to slice-03; slice-02 covers R32 bracket-free (`1 / 0`, plus mid-formula propagation `1 / 0 + 5`).
 
 ## Wave: DISTILL / [REF] WS Strategy
 
@@ -360,7 +379,7 @@ Status: **slice-01 covers R1, R25 (partial — surrounding whitespace only; full
 |---|---|---|
 | slice-01 | R1, R25(partial), R27, R28, R31, R52 | — |
 | slice-02 | R6, R7, R8, R9, R29, R32, R37, R42 | `1+2*3`=7, `10-2-3`=5 |
-| slice-03 | R10, R12, R13, R14, R15, R16, R17, R38 | `(1+2)*3`=9 |
+| slice-03 | R10, R12, R13, R14, R15, R16, R17, R38, R32(bracketed variant `1 / (2 - 2)`) | `(1+2)*3`=9 |
 | slice-04 | R5, R11, R34, R35, R39, R40, R41 | `-2^2`=-4, `2^-3`=0.125, `2^3^2`=512 |
 | slice-05 | R18, R19, R20, R21, R22, R23, R24, R30, R33, R43, R44, R45 | `SQRT(ABS(-16))`=4, `CEIL(1.2)+FLOOR(1.8)`=3, `-(3+SQRT(4))*2`=-10 |
 | slice-06 | R2, R3, R4, R25(full), R26, R36, R46, R47, R48, R49, R50, R51 | — |

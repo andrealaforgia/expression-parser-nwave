@@ -1,6 +1,7 @@
 """Lexical tokens for the expression language (D8).
 
-Slice-01 vocabulary: number literals only; later slices widen TokenType.
+Slice-02 vocabulary: number literals and binary operators; later slices
+widen TokenType (brackets, functions).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ class TokenType(Enum):
     """Kind of lexical token."""
 
     NUMBER = "NUMBER"
+    OPERATOR = "OPERATOR"
 
 
 @dataclass(frozen=True, slots=True)

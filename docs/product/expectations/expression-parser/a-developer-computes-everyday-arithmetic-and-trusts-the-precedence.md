@@ -29,3 +29,7 @@ Explore precedence and associativity with mixed-operator chains; explore divisio
 - `calculate("2 + + 3")` must NOT be silently accepted — `ExpressionSyntaxError` (unary plus unsupported).
 
 ## Session log (append-only)
+
+| date | examiner | verdict | observations |
+|------|----------|---------|--------------|
+| 2026-07-05 | nw-user-examiner | PASS | All 5 positive rows verified (precedence, associativity, real division, error handling). All 3 negative rows verified (division by zero raises DivisionByZeroError, 7/2=3.5 not 3, doubled operators rejected). Exception hierarchy correct. |

@@ -1,25 +1,33 @@
-"""Slice-01 walking-skeleton step definitions (pytest-bdd).
+"""Acceptance step definitions for expression-parser (pytest-bdd).
 
-Driving-port-only: every step invokes the public API `expression_parser`
-(calculate / parse / evaluate) in-process. No production internals imported.
-Error binding per ADR-004: SPEC "SyntaxError" == ExpressionSyntaxError
-(0-based .position).
+Binds all per-slice .feature files (per-slice JIT: a slice's file is added
+here when its slice enters). Driving-port-only: every step invokes the
+public API `expression_parser` (calculate / parse / evaluate) in-process.
+No production internals imported. Error binding per ADR-004:
+SPEC "SyntaxError" == ExpressionSyntaxError (0-based .position),
+SPEC "DivisionByZero" == DivisionByZeroError.
 """
 
 from __future__ import annotations
 
-import pytest
 from pytest_bdd import parsers, scenarios, then, when
 
 import expression_parser
-from expression_parser import ExpressionError, ExpressionSyntaxError
+from expression_parser import (
+    DivisionByZeroError,
+    ExpressionError,
+    ExpressionSyntaxError,
+)
 
-scenarios("../walking-skeleton.feature")
+scenarios(
+    "../walking-skeleton.feature",
+    "../milestone-2-arithmetic.feature",
+)
 
 
 @when(parsers.parse('the developer calculates the formula "{formula}"'))
 def calculate_formula(outcome: dict, formula: str) -> None:
-    # covers: R1 R25 R28 R31
+    # covers: R1 R6 R7 R8 R9 R25 R28 R29 R31 R32 R37 R42
     try:
         outcome["result"] = expression_parser.calculate(formula)
     except ExpressionError as error:
@@ -35,7 +43,9 @@ def calculate_empty_formula(outcome: dict) -> None:
         outcome["error"] = error
 
 
-@when(parsers.parse('the developer parses the formula "{formula}" and then evaluates it'))
+@when(
+    parsers.parse('the developer parses the formula "{formula}" and then evaluates it')
+)
 def parse_then_evaluate(outcome: dict, formula: str) -> None:
     # covers: R52 — parse and evaluate usable as separate steps
     expr = expression_parser.parse(formula)
@@ -55,7 +65,7 @@ def result_is_exactly(outcome: dict, expected: float) -> None:
 
 @then(parsers.parse("the formula is rejected as invalid at position {position:d}"))
 def rejected_as_invalid_at(outcome: dict, position: int) -> None:
-    # covers: R27 R28 R31 — typed syntax error with 0-based position
+    # covers: R27 R28 R29 R31 — typed syntax error with 0-based position
     error = outcome.get("error")
     assert error is not None, (
         f"formula was accepted (result={outcome.get('result')!r}) "
@@ -66,4 +76,17 @@ def rejected_as_invalid_at(outcome: dict, position: int) -> None:
     )
     assert error.position == position, (
         f"expected position {position}, got {error.position}"
+    )
+
+
+@then("the formula is rejected because of a division by zero")
+def rejected_division_by_zero(outcome: dict) -> None:
+    # covers: R32 — typed DivisionByZeroError, never infinity or NaN
+    error = outcome.get("error")
+    assert error is not None, (
+        f"formula was accepted (result={outcome.get('result')!r}) "
+        "but should have been rejected as a division by zero"
+    )
+    assert isinstance(error, DivisionByZeroError), (
+        f"expected DivisionByZeroError, got {type(error).__name__}: {error}"
     )
