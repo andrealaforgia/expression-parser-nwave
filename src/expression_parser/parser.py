@@ -2,7 +2,7 @@
 
 One function per grammar production, index-threading instead of shared
 cursor state -- each helper takes (tokens, index, depth) and returns
-(node, next_index). Slice-06 grammar (SPEC 3):
+(node, next_index). Grammar (SPEC 3):
 
     expression = term , { ("+" | "-") , term } ;
     term       = unary , { ("*" | "/") , unary } ;

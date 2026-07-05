@@ -33,3 +33,4 @@ Explore precedence and associativity with mixed-operator chains; explore divisio
 | date | examiner | verdict | observations |
 |------|----------|---------|--------------|
 | 2026-07-05 | nw-user-examiner | PASS | All 5 positive rows verified (precedence, associativity, real division, error handling). All 3 negative rows verified (division by zero raises DivisionByZeroError, 7/2=3.5 not 3, doubled operators rejected). Exception hierarchy correct. |
+| 2026-07-05 | nw-user-examiner | PASS | Feature-end examine: all 5 positive + 3 negative oracle rows verified; cross-slice probes with power/functions; precedence holds across all compositions. |

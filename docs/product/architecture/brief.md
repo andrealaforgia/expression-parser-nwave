@@ -85,3 +85,22 @@ See `docs/product/architecture/c4-diagrams.md` (L1 context, L2 container, L3 com
 | adr-003 | Single function-registry table as the only extension point |
 | adr-004 | Typed-error taxonomy under `ExpressionError`; no builtin shadowing |
 | adr-005 | Immutable AST (frozen dataclasses, closed union) + FP-leaning paradigm, pure public functions |
+
+### Component inventory (shipped)
+
+Feature-end status at `3d1504d` (all 6 slices shipped, suite 73/73 green): **10/10 planned components shipped, none deferred** — matches the D8 decomposition 1:1.
+
+| Module (`src/expression_parser/`) | Status |
+|---|---|
+| `__init__.py` (public API re-exports) | shipped |
+| `api.py` (`calculate` facade) | shipped |
+| `errors.py` (`ExpressionError` + 4 subclasses) | shipped |
+| `tokens.py` (`Token`, `TokenType`) | shipped |
+| `lexer.py` (`tokenize`) | shipped |
+| `ast_nodes.py` (frozen AST + `Expression` union) | shipped |
+| `parser.py` (`parse`, depth/length guards) | shipped |
+| `evaluator.py` (`evaluate`) | shipped |
+| `functions.py` (`FunctionSpec`, `FUNCTIONS` registry) | shipped |
+| `printer.py` (`to_source`) | shipped |
+
+Plus `py.typed` marker (PEP 561 typed package).

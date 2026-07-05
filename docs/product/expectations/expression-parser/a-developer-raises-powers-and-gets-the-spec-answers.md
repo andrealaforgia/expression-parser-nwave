@@ -32,3 +32,4 @@ Explore associativity with chained powers; the four-way interplay of `-` and `^`
 | date | examiner | verdict | observations |
 |---|---|---|---|
 | 2026-07-05 | nw-user-examiner | PASS | All 5 positive oracle rows passed: right-associativity (512.0), negation precedence (-4.0), parentheses override (4.0), negative exponent (0.125), 0^0 convention (1.0). All 3 negative rows held: overflow raises ExpressionOverflowError (not inf), overflow in expression raises error, left-associativity confirmed not returned. |
+| 2026-07-05 | nw-user-examiner | PASS | Feature-end examine: all 5 positive + 3 negative oracle rows verified; cross-slice probes with functions/brackets/negation; right-associativity held across all variants. |

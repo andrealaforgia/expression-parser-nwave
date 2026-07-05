@@ -54,4 +54,5 @@ FUNCTIONS: Final[Mapping[str, FunctionSpec]] = {
     "ABS": FunctionSpec("ABS", math.fabs, _unrestricted),
     "CEIL": FunctionSpec("CEIL", _ceiling_as_double, _unrestricted),
     "FLOOR": FunctionSpec("FLOOR", _floor_as_double, _unrestricted),
+    "ROUND": FunctionSpec("ROUND", lambda value: float(round(value)), _unrestricted),
 }

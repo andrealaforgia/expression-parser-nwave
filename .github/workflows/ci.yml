@@ -1,0 +1,102 @@
+# CI pipeline for expression-parser — materializes the 8-stage spec in
+# docs/feature/expression-parser/feature-delta.md (Wave: DEVOPS / [REF] CI/CD Pipeline Outline).
+# Topology: stages 1-3 parallel -> 4 -> {5 -> 6} parallel with 7 -> 8. All stages merge-blocking.
+# Total merge-gate SLA: <5 min wall-clock. timeout-minutes = stage SLA + setup headroom.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---- Stages 1-3: parallel ------------------------------------------------
+  lint: # stage 1 — SLA <30s
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  typecheck: # stage 2 — SLA <60s
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run mypy --strict src
+
+  import-linter: # stage 3 — SLA <30s
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run lint-imports
+
+  # ---- Stage 4: sequential after 1-3 ---------------------------------------
+  unit-property: # stage 4 — SLA <3m (hypothesis budget)
+    needs: [lint, typecheck, import-linter]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run pytest tests/unit tests/property
+
+  # ---- Stages 5-6: sequential; stage 7 parallel alongside them --------------
+  acceptance: # stage 5 — SLA <1m (KPI 1, 2)
+    needs: unit-property
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run pytest tests/acceptance
+
+  benchmark: # stage 6 — SLA <30s (KPI 4: <10ms/1k chars, 10k/100-depth)
+    needs: acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run pytest tests/nfr
+
+  mutation: # stage 7 — SLA <5m, per-feature scope, MERGE-BLOCKING (KPI 6, never downgraded)
+    needs: unit-property
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run mutmut run
+      - run: uv run mutmut results
+        if: always()
+
+  # ---- Stage 8: build wheel + SBOM ------------------------------------------
+  build: # stage 8 — SLA <30s
+    needs: [benchmark, mutation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build
+      # CycloneDX SBOM from the resolved environment (pyproject.toml + uv.lock).
+      # Artifact signing: documented deferral until first public release (v1.0.0 gate)
+      # per feature-delta DEVOPS / CI/CD Pipeline Outline.
+      - name: Generate CycloneDX SBOM
+        run: |
+          uv sync
+          uvx --from cyclonedx-bom cyclonedx-py environment .venv -o dist/sbom.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: expression-parser-dist
+          path: dist/

@@ -3,6 +3,7 @@
 # Alert channel for all KPIs: CI failure (no runtime telemetry — pure library).
 feature: expression-parser
 alert_channel: ci-failure
+baseline_measured_at: 3d1504d # feature-end HEAD, all 6 slices shipped, suite 73/73 green
 
 kpis:
   - id: kpi-1-worked-examples
@@ -12,6 +13,7 @@ kpis:
       artifact: pytest-bdd AT suite over SPEC 4.3 table
       at_tags: "@covers-R37 .. @covers-R45 (requirement-checklist rows; authored in slices 02-05)"
     threshold: 9/9 exact match (100%)
+    baseline: 9/9 exact (AT suite green at 3d1504d) # MET
     alert: ci-failure
 
   - id: kpi-2-typed-errors
@@ -21,6 +23,7 @@ kpis:
       artifact: pytest-bdd AT suite over SPEC 4.2 table + position assertions
       at_tags: "@error scenarios @covers-R27 .. @covers-R36; slice-01 delivers R27/R28/R31"
     threshold: 100% of 4.2 rows
+    baseline: 100% of 4.2 rows, correct classes + 0-based positions (3d1504d) # MET
     alert: ci-failure
 
   - id: kpi-3-finite-or-typed-error
@@ -29,6 +32,7 @@ kpis:
       ci_stage: unit-property-tests # stage 4
       artifact: hypothesis property runs (finite-or-typed-error, round-trip via to_source, ABS(x)>=0, FLOOR<=x<=CEIL)
     threshold: 0 counterexamples
+    baseline: hypothesis properties green, 0 counterexamples (3d1504d) # MET
     alert: ci-failure
 
   - id: kpi-4-performance-limits
@@ -37,6 +41,7 @@ kpis:
       ci_stage: benchmark-budget # stage 6
       artifact: time-budget tests + depth probes at 100 and 150 levels (SPEC 6)
     threshold: <10ms per 1000 chars; limits handled without crash
+    baseline: ~0.5ms median per 1k chars (feature-end measurement, 20x under budget); 10k chars / 100-depth handled (3d1504d) # MET
     alert: ci-failure
 
   - id: kpi-5-extensibility
@@ -45,6 +50,7 @@ kpis:
       ci_stage: deliver-demonstration # DELIVER wave, SPEC 5.3
       artifact: extensibility demo diff (ROUND entry in functions.py + tests only)
     threshold: 1 dict entry; zero lexer/parser/evaluator edits
+    baseline: MET — ROUND added as 1 registry entry, 0 pipeline edits (feature-end demo, kept) (crafter, post-3d1504d)
     alert: review-gate-failure
 
   - id: kpi-6-mutation-resilience
@@ -53,4 +59,5 @@ kpis:
       ci_stage: mutation # stage 7, per-feature
       artifact: mutmut report on src/expression_parser/
     threshold: kill-rate >=80% overall; survivors ~0 on parser.py and evaluator.py
+    baseline: pending — first mutation run scheduled (CI stage 7 at first pipeline execution)
     alert: ci-failure

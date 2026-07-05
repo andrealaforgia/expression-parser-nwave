@@ -33,3 +33,4 @@ Explore bracket grouping against precedence (same tokens, different bracketing, 
 | Date | Examiner | Verdict | Observations |
 |------|----------|---------|--------------|
 | 2026-07-05 | nw-user-examiner | PASS | All 11 oracle rows verified: brackets override precedence (9 vs 7), negation/-3 and double negation/--3 correct, bracketed negation -(2+1), deep nesting ((((5)))), unbalanced brackets raise ExpressionSyntaxError with position, division by zero raises DivisionByZeroError (not Infinity), unary plus +3 rejected as error (not 3.0), empty brackets () rejected as error (not 0). |
+| 2026-07-05 | nw-user-examiner | PASS | Feature-end examine: all 9 positive + 3 negative oracle rows verified; cross-slice probes with power/functions/nesting; bracket/negation interactions correct. |

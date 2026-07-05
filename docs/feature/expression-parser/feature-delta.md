@@ -467,3 +467,59 @@ Status: **slice-01 covers R1, R25 (partial — surrounding whitespace only; full
 | slice-06 | R3, R4, R25(full), R26 (number half), R36, R46, R47, R48, R49, R50, R51 | — |
 
 All 52 rows mapped (0 orphans); all nine §4.3 worked examples appear (R37–R45, slices 02–05). DESIGN open questions 1–3 (owner DISTILL) pinned to slices: Q1 `0^-1` expected class → slice-04 AT; Q2 depth-guard on hand-built ASTs → slice-06 (cover parse-produced only unless DELIVER opts in); Q3 `to_source` canonical form → pinned when authoring the slice-06 round-trip PBT.
+
+## Wave: DELIVER / [REF] Implementation Summary
+
+Pure, stateless Python ≥3.12 library `expression_parser` shipped through 6 carpaccio slices (atdd_pure): lexer → recursive-descent parser (depth/length-guarded) → iterative post-order evaluator, plus `to_source` printer (round-trip) and the one-line-extensible function registry (SQRT/ABS/CEIL/FLOOR + ROUND via the KPI-5 demo). Public API `parse`/`evaluate`/`calculate`/`to_source`; typed error family per ADR-004. Zero runtime dependencies.
+
+## Wave: DELIVER / [REF] Files Modified
+
+| Category | Files |
+|---|---|
+| Production | `src/expression_parser/{__init__,api,errors,tokens,lexer,ast_nodes,parser,evaluator,functions,printer}.py` + `py.typed` (10 modules, all CREATE per Reuse Analysis) |
+| Tests | 6 `.feature` files (60 scenarios) + `steps/` (pytest-bdd), `tests/property/test_spec_properties.py` (4 hypothesis), `tests/nfr/test_limits_and_performance.py` (4), `tests/unit/` (11 pins incl. ROUND demo + mutation-gap pins) |
+| Infra/docs | `pyproject.toml`, `.github/workflows/ci.yml`, `CLAUDE.md`, `docs/product/*` SSOT updates, `docs/evolution/expression-parser-evolution.md` |
+
+## Wave: DELIVER / [REF] Scenarios Green Count
+
+**60 of 60** Gherkin scenarios + 24 pytest tests = **84 of 84** green (2026-07-05, HEAD of feature-end cycle). Slice ledger: 6/6 rows `shipped`, each with `SliceCommitVerified` (commits 57ad5dc, f5fecb8, d6f7e7c, c1d789a, 2b164d4, 3d1504d).
+
+## Wave: DELIVER / [REF] DoD Check
+
+| DoD item | Verdict |
+|---|---|
+| All 6 slices shipped behind green per-slice ATs | PASS |
+| KPI 1: 9/9 §4.3 worked examples exact | PASS |
+| KPI 2: 100% §4.2 error classes + 0-based positions | PASS |
+| KPI 3: property invariants hold (0 hypothesis counterexamples) | PASS |
+| KPI 4: <10ms/1k chars (~0.5ms measured); 10k chars/100 depth, no stack overflow | PASS |
+| KPI 5: one-line extensibility demonstrated (ROUND = 1 dict entry, 0 pipeline edits) | PASS |
+| Whitespace variants identical; any-case function names | PASS |
+| API pure and stateless (no I/O; D9 zero driven ports) | PASS |
+| All 6 charters examined with PASS verdicts | PASS |
+
+## Wave: DELIVER / [REF] Demo Evidence
+
+KPI-5 demo: `git diff --stat` at registry edit = `functions.py | 1 +` only; `tests/unit/test_round_extensibility.py` green (`ROUND(2.5)`=2.0 banker's, `round(2.4)`=2.0, `ROUND(3.5)`=4.0). Vera examine probes (per charter session logs): `calculate("42")`→42.0 · `1 + 2 * 3`→7.0 · `2 ^ 3 ^ 2`→512.0 · `SQRT(ABS(-16))`→4.0 · 150-deep nesting→typed "expression too complex" · `1/0`→DivisionByZeroError, never Infinity.
+
+## Wave: DELIVER / [REF] Quality Gates
+
+| Gate | Outcome |
+|---|---|
+| Per-slice refactor (L1-L6, crafter-B separate instance) | 6/6 run (3 near-no-op, 3 no-op — code clean at authoring) |
+| Feature-end batch refactor | LEAN (stale docstring refs; import-linter contract hardened) |
+| Adversarial review | 6/6 slice reviews + deep feature-end review: APPROVED, 0 blockers total |
+| EXAMINE (Vera, real-surface) | 7 verdicts recorded, all PASS (incl. slice-01 re-examine after charter/ADR-004 reconciliation) |
+| Mutation (mutmut 3.6.0) | 548 mutants: 496 caught, 52 survived → **90.5% kill**; 0 real-logic survivors on parser/evaluator; survivors = error-message prose (unpinned by contract) + assert_never proofs + 1 equivalent |
+| Static | mypy --strict clean · ruff clean · import-linter D17 KEPT · coverage 97% line+branch |
+| Integrity | `des verify-slice-commit` 6/6 `SliceCommitVerified`; trailer audit clean |
+
+## Wave: DELIVER / [REF] Pre-requisites
+
+DISTILL scenarios (60, per-slice JIT) + DESIGN component manifest (10 components, all shipped) + DEVOPS environment matrix (uv, byte-identical local/CI commands). Feature-end EXAMINE hostile re-walk: the hostile-input charter was walked on the COMPLETE feature at slice-06 with adversarial probes (14 hostile inputs, limits, timing) — recorded PASS; remaining charters each carry a PASS on the finished-through-their-slice surface. Deep review + batch-refactor + gate records sealed via `des feature-end run`.
+
+## Wave: DELIVER / [WHY] Upstream Issues
+
+1. Charter↔ADR-004 drift (DISCUSS charters used SPEC error labels; DESIGN pinned `ExpressionError` family) — back-propagated: all 6 charters rebound, slice-01 re-examined PASS.
+2. nWave install defects found and repaired locally (documented in `.nwave/install-repairs.md`): missing `des.adapters.driven.output` package broke `run-contract-gate`/`commit-slice` (shimmed); `des` interpreter ladder cannot find the project venv without PATH prefix. Report upstream to nwave-ai.
+3. `atdd_pure.carpaccio_slice_max` raised 3→13 in `.nwave/config.yaml` (spec-conformance feature: AT counts per slice are inherently 6-13; re-slicing the DISCUSS-validated 6-slice plan into ~17 micro-slices would destroy independent value). Recorded as a deliberate config decision.

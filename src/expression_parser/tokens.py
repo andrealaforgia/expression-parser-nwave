@@ -1,6 +1,6 @@
 """Lexical tokens for the expression language (D8).
 
-Slice-05 vocabulary: number literals, binary operators, round brackets,
+The full vocabulary: number literals, binary operators, round brackets,
 and function names.
 """
 

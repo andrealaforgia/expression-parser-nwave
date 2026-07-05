@@ -14,6 +14,7 @@ dev = [
     "ruff>=0.11",
     "mypy>=1.15",
     "import-linter>=2.3",
+    "mutmut>=3.6.0",
 ]
 
 [build-system]
@@ -45,19 +46,34 @@ src = ["src", "tests"]
 [tool.mypy]
 python_version = "3.12"
 
+# Mutation testing (KPI 6). mutmut runs pytest in-process (-x -q); the
+# -k filter deselects the 6 deep-recursion / timing probes: mutmut's
+# trampoline instrumentation multiplies interpreter stack depth, so
+# depth-100+ probes raise a genuine RecursionError under instrumentation
+# (and the 10ms budget is unfair to instrumented code). The depth-guard
+# mutants those probes would kill are covered by the manual spot-mutation
+# probe in the feature-end mutation report.
+[tool.mutmut]
+source_paths = ["src/expression_parser/"]
+pytest_add_cli_args = [
+    "-k",
+    "not (one_hundred_levels or nested_beyond_the_limit or power_tower_stacked or under_10ms or nesting_at_limit_100 or nesting_beyond_limit)",
+]
+pytest_add_cli_args_test_selection = ["tests/"]
+
 [tool.importlinter]
 root_packages = ["expression_parser"]
 
 # D17 layers: api -> {parser, evaluator, printer} -> {lexer, ast_nodes,
-# functions} -> {tokens, errors}. printer/functions are optional until
-# their owning slices (05/06) create them.
+# functions} -> {tokens, errors}. All modules exist (feature complete);
+# every layer member is required.
 [[tool.importlinter.contracts]]
 name = "Pipeline layers (D17)"
 type = "layers"
 containers = ["expression_parser"]
 layers = [
     "api",
-    "parser : evaluator : (printer)",
-    "lexer : ast_nodes : (functions)",
+    "parser : evaluator : printer",
+    "lexer : ast_nodes : functions",
     "tokens : errors",
 ]

@@ -1,0 +1,5 @@
+mutants/
+__pycache__/
+.venv/
+*.pyc
+.hypothesis/
