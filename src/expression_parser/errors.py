@@ -43,7 +43,9 @@ class DivisionByZeroError(ExpressionError):
 
 
 class DomainError(ExpressionError):
-    """Function argument outside its mathematical domain (e.g. SQRT(-1))."""
+    """Mathematically undefined operation: a function argument outside its
+    domain (e.g. SQRT(-1)) or an undefined power result (e.g. 0 ^ -1).
+    """
 
 
 class ExpressionOverflowError(ExpressionError):

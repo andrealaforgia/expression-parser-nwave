@@ -1,6 +1,38 @@
 # RED Classification: expression-parser
 
-## Slice-04 (current — active-RED)
+## Slice-05 (current — active-RED)
+
+Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-05), 39 passed (slices 01-04 GREEN + 2 slice-05 coincidental-green)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean; `uv run mypy --strict tests/acceptance` clean.
+Verdict: **10/12 RED-for-right-reason (MISSING_FUNCTIONALITY) + 2 COINCIDENTAL_GREEN observable pins. Zero BROKEN. Zero SKIPPED. Zero wrong-reason. Handoff to DELIVER unblocked.**
+
+Failure mechanism: the shipped slice-04 lexer rejects letters as
+`ExpressionSyntaxError("unrecognised character 'S'/'C'/'F'/'s'")` — function-name lexing +
+the FUNCTIONS registry + decimal (`digits.digits`) literals are the missing functionality;
+every failure is a step-level `AssertionError` at the port boundary.
+
+| Scenario | Failure | Classification |
+|---|---|---|
+| The square root of nine is three | `AssertionError: formula was unexpectedly rejected: ExpressionSyntaxError("unrecognised character 'S'")` | MISSING_FUNCTIONALITY ✅ |
+| A function name works in any letter case | same (`'s'`) | MISSING_FUNCTIONALITY ✅ |
+| Rounding up a negative number moves toward zero | same (`'C'`) | MISSING_FUNCTIONALITY ✅ |
+| Rounding down a negative number moves away from zero | same (`'F'`) | MISSING_FUNCTIONALITY ✅ |
+| Functions compose from the inside out | same (`'S'`) | MISSING_FUNCTIONALITY ✅ |
+| Rounding up and rounding down decimals add to a whole number | same (`'C'`; also needs decimal lexing) | MISSING_FUNCTIONALITY ✅ |
+| A negated function result takes part in a bigger formula | same (`'S'`) | MISSING_FUNCTIONALITY ✅ |
+| An unknown function name is rejected where the name starts | PASSED at authoring — unrecognised-letter `'F'` at 0 coincides in class+position with the final unknown-name rejection at 0 | COINCIDENTAL_GREEN ✅ (observable-contract pin — DELIVER must keep it green while swapping the mechanism to a registry lookup) |
+| The square root of a negative number is mathematically undefined | `AssertionError: expected DomainError, got ExpressionSyntaxError` | MISSING_FUNCTIONALITY ✅ |
+| A function name broken by a space is not recognised | PASSED at authoring — unrecognised-letter `'S'` at 0 coincides with the final unknown-name (`SQ`) rejection at 0 | COINCIDENTAL_GREEN ✅ (observable-contract pin) |
+| A function without its brackets is rejected where the bracket should be | `AssertionError: expected position 5, got 0` | MISSING_FUNCTIONALITY ✅ |
+| A function with nothing between its brackets is rejected | `AssertionError: expected position 5, got 0` | MISSING_FUNCTIONALITY ✅ |
+
+GREEN = lexer reads identifiers (validated against `FUNCTIONS`, D13 — unknown/broken names
+rejected at name-start offset) + `digits.digits` decimals; parser adds
+`function "(" expression ")"` primary (missing `(` / empty argument rejected at the pinned
+offsets); evaluator applies `domain_check` (SQRT negative → `DomainError`) + implementation
+via the registry; `.upper()` lookup gives case-insensitivity. R23 (one-line extensibility)
+is NOT AT-witnessed — feature-end KPI-5 demo owns it.
+
+## Slice-04 (shipped c1d789a — GREEN, historical)
 
 Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-04), 27 passed (slices 01-03 GREEN)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean; `uv run mypy --strict tests/acceptance` clean (steps typed `dict[str, object]`; `py.typed` marker added to the strict-typed package).
 Verdict: **all 10 RED-for-right-reason (MISSING_FUNCTIONALITY). Zero BROKEN. Zero SKIPPED. Zero born-green. Handoff to DELIVER unblocked.**

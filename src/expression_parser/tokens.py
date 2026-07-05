@@ -1,7 +1,7 @@
 """Lexical tokens for the expression language (D8).
 
-Slice-03 vocabulary: number literals, binary operators, and round
-brackets; later slices widen TokenType (functions).
+Slice-05 vocabulary: number literals, binary operators, round brackets,
+and function names.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ class TokenType(Enum):
     OPERATOR = "OPERATOR"
     LPAREN = "LPAREN"
     RPAREN = "RPAREN"
+    FUNCTION = "FUNCTION"
 
 
 @dataclass(frozen=True, slots=True)

@@ -31,3 +31,7 @@ Explore case variants (upper, lower, mixed); function composition and functions 
 - `calculate("FOO(1)")` must NOT fall back to any default or return the argument unchanged.
 
 ## Session log (append-only)
+
+| Date | Examiner | Verdict | Observations |
+|------|----------|---------|--------------|
+| 2026-07-05 | nw-user-examiner | PASS | All 9 positive oracle rows verified: case-insensitivity (SQRT/sqrt/Sqrt, CEIL/ceil, FLOOR/floor), nested composition (SQRT(ABS(...))), complex expressions with operators, correct rounding direction (CEIL→+∞, FLOOR→−∞). All 4 negative rows verified: SQRT(-1) raises DomainError not NaN; CEIL(-2.5) returns -2.0 not -3.0; whitespace in function name (SQ RT) raises ExpressionSyntaxError; unknown function (FOO) raises ExpressionSyntaxError not fallback. All errors are ExpressionError subclasses. |

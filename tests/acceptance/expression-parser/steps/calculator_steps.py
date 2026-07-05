@@ -28,13 +28,15 @@ scenarios(
     "../milestone-2-arithmetic.feature",
     "../milestone-3-brackets-negation.feature",
     "../milestone-4-powers.feature",
+    "../milestone-5-functions.feature",
 )
 
 
 @when(parsers.parse('the developer calculates the formula "{formula}"'))
 def calculate_formula(outcome: dict[str, object], formula: str) -> None:
-    # covers: R1 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R25 R28 R29
-    # covers: R31 R32 R34 R35 R37 R38 R39 R40 R41 R42
+    # covers: R1 R2 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R18 R19
+    # covers: R20 R21 R22 R24 R25 R26 R28 R29 R30 R31 R32 R33 R34 R35 R37
+    # covers: R38 R39 R40 R41 R42 R43 R44 R45
     try:
         outcome["result"] = expression_parser.calculate(formula)
     except ExpressionError as error:
@@ -72,7 +74,7 @@ def result_is_exactly(outcome: dict[str, object], expected: float) -> None:
 
 @then(parsers.parse("the formula is rejected as invalid at position {position:d}"))
 def rejected_as_invalid_at(outcome: dict[str, object], position: int) -> None:
-    # covers: R13 R16 R17 R27 R28 R29 R31 — typed syntax error with 0-based position
+    # covers: R13 R16 R17 R24 R26 R27 R28 R29 R30 R31 — typed syntax error, 0-based position
     error = outcome.get("error")
     assert error is not None, (
         f"formula was accepted (result={outcome.get('result')!r}) "
@@ -114,8 +116,8 @@ def rejected_overflow(outcome: dict[str, object]) -> None:
 
 @then("the formula is rejected as mathematically undefined")
 def rejected_domain_error(outcome: dict[str, object]) -> None:
-    # covers: R34 — DomainError; pins DESIGN Open Question 1: 0 ^ -1 ->
-    # math.pow ValueError -> DomainError per D15 (not overflow)
+    # covers: R33 R34 — DomainError (SQRT of a negative; and the DESIGN Open
+    # Question 1 pin: 0 ^ -1 -> math.pow ValueError -> DomainError per D15)
     error = outcome.get("error")
     assert error is not None, (
         f"formula was accepted (result={outcome.get('result')!r}) "

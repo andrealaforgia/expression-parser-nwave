@@ -15,6 +15,7 @@ from expression_parser.ast_nodes import (
     BinaryOp,
     BinaryOperator,
     Expression,
+    FunctionCall,
     NumberLiteral,
     UnaryNegation,
 )
@@ -23,6 +24,7 @@ from expression_parser.errors import (
     DomainError,
     ExpressionOverflowError,
 )
+from expression_parser.functions import FUNCTIONS
 
 
 def evaluate(expr: Expression) -> float:
@@ -34,6 +36,8 @@ def evaluate(expr: Expression) -> float:
             return _require_finite(-evaluate(operand))
         case BinaryOp(op=operator, left=left, right=right):
             return _apply_operator(operator, evaluate(left), evaluate(right))
+        case FunctionCall(name=name, argument=argument):
+            return _apply_function(name, evaluate(argument))
         case _:
             assert_never(expr)
 
@@ -56,6 +60,19 @@ def _apply_operator(operator: BinaryOperator, left: float, right: float) -> floa
         case _:
             assert_never(operator)
     return _require_finite(result)
+
+
+def _apply_function(name: str, argument: float) -> float:
+    """Apply a registry function per ADR-003: domain check, then impl.
+
+    A domain_check rejection message becomes a DomainError; the result
+    still passes the D15 isfinite check like every evaluation step.
+    """
+    spec = FUNCTIONS[name]
+    rejection = spec.domain_check(argument)
+    if rejection is not None:
+        raise DomainError(rejection)
+    return _require_finite(spec.implementation(argument))
 
 
 def _raise_to_power(base: float, exponent: float) -> float:

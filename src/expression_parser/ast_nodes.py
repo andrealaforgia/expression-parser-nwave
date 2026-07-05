@@ -1,8 +1,8 @@
 """Immutable AST node types (D10).
 
-Expression is a closed union; slice-03 widens it with UnaryNegation, and
-slice-05 adds FunctionCall. The operator alphabet is a Literal type so an
-illegal operator is unrepresentable (mypy --strict proves evaluator
+Expression is a closed union over NumberLiteral, UnaryNegation, BinaryOp
+and FunctionCall. The operator alphabet is a Literal type so an illegal
+operator is unrepresentable (mypy --strict proves evaluator
 exhaustiveness over it).
 """
 
@@ -37,4 +37,16 @@ class BinaryOp:
     right: Expression
 
 
-type Expression = NumberLiteral | UnaryNegation | BinaryOp
+@dataclass(frozen=True, slots=True)
+class FunctionCall:
+    """A one-argument function application: NAME(argument) (SPEC 2.5).
+
+    name is the canonical UPPERCASE registry key (D13); the lexer has
+    already validated it against the FUNCTIONS registry.
+    """
+
+    name: str
+    argument: Expression
+
+
+type Expression = NumberLiteral | UnaryNegation | BinaryOp | FunctionCall

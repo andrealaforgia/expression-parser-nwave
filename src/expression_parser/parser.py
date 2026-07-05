@@ -2,13 +2,15 @@
 
 One function per grammar production, index-threading instead of shared
 cursor state -- each helper takes (tokens, index) and returns
-(node, next_index). Slice-04 grammar (SPEC 3):
+(node, next_index). Slice-05 grammar (SPEC 3):
 
     expression = term , { ("+" | "-") , term } ;
     term       = unary , { ("*" | "/") , unary } ;
     unary      = "-" , unary | power ;
     power      = primary , [ "^" , unary ] ;
-    primary    = number | "(" , expression , ")" ;
+    primary    = number
+               | function-name , "(" , expression , ")"
+               | "(" , expression , ")" ;
 
 Left-associativity falls out of the iteration: each loop turn folds the
 next operand into the accumulated left node. Power is right-associative
@@ -24,6 +26,7 @@ from expression_parser.ast_nodes import (
     BinaryOp,
     BinaryOperator,
     Expression,
+    FunctionCall,
     NumberLiteral,
     UnaryNegation,
 )
@@ -110,11 +113,27 @@ def _parse_power(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
 
 
 def _parse_primary(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
-    """primary = number | "(" expression ")" (SPEC 3; functions in slice-05)."""
+    """primary = number | function-call | "(" expression ")" (SPEC 3)."""
+    if index < len(tokens) and tokens[index].type is TokenType.FUNCTION:
+        return _parse_function_call(tokens, index)
     if index < len(tokens) and tokens[index].type is TokenType.LPAREN:
         return _parse_bracketed(tokens, index)
     number = _expect(tokens, index, TokenType.NUMBER, "expected a number")
     return NumberLiteral(float(number.lexeme)), index + 1
+
+
+def _parse_function_call(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
+    """The function-name "(" expression ")" alternative -- ``index`` is at the name.
+
+    Name-agnostic (D13): the lexeme is normalised to its canonical
+    UPPERCASE registry key, never inspected -- the lexer has already
+    validated it against the FUNCTIONS registry.
+    """
+    canonical_name = tokens[index].lexeme.upper()
+    _expect(tokens, index + 1, TokenType.LPAREN, "expected '(' after function name")
+    argument, index = _parse_expression(tokens, index + 2)
+    _expect(tokens, index, TokenType.RPAREN, "expected ')'")
+    return FunctionCall(canonical_name, argument), index + 1
 
 
 def _parse_bracketed(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:

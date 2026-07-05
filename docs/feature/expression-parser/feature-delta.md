@@ -41,7 +41,7 @@ Source spec (SSOT): `/Users/andrealaforgia/dev/personal/nwave-relay-expression-p
 | slice-02 | Developer computes everyday `+ - * /` formulas and gets textbook answers — precedence (`1 + 2 * 3` = 7) and left-associativity (`10 - 2 - 3` = 5) hold; `1 / 0` raises `DivisionByZero`, never Infinity | shipped | | Ordered second: keystone abstraction — precedence-climbing grammar (expression/term levels) that slices 3-5 hook into; highest everyday value |
 | slice-03 | Developer controls evaluation order with brackets (`(1 + 2) * 3` = 9) and negates any value including `--3` = 3; unary plus and empty brackets `()` are rejected as `SyntaxError` | shipped | | Ordered third: extends the grammar with `primary`/`unary` levels that slice-04 (power) and slice-05 (function-call brackets) depend on |
 | slice-04 | Developer raises powers with predictable results — right-associativity (`2 ^ 3 ^ 2` = 512), `-2 ^ 2` = -4, `2 ^ -3` = 0.125, `0 ^ 0` = 1; a non-finite result (`10 ^ 1000`) raises `OverflowError`, never inf | shipped | | Ordered fourth: requires unary negation from slice-03 to express the `-2^2` vs `2^-3` precedence contract; completes the operator set |
-| slice-05 | Developer calls `SQRT`/`ABS`/`CEIL`/`FLOOR` in any letter case and composes them (`SQRT(ABS(-16))` = 4); `SQRT(-1)` raises `DomainError`, unknown names raise `SyntaxError`; adding a new one-arg function is a one-line registry change | pending | | Ordered fifth: reuses bracket grouping from slice-03 for argument syntax; introduces the extensibility registry once the core grammar is stable |
+| slice-05 | Developer calls `SQRT`/`ABS`/`CEIL`/`FLOOR` in any letter case and composes them (`SQRT(ABS(-16))` = 4); `SQRT(-1)` raises `DomainError`, unknown names raise `SyntaxError`; adding a new one-arg function is a one-line registry change | shipped | | Ordered fifth: reuses bracket grouping from slice-03 for argument syntax; introduces the extensibility registry once the core grammar is stable |
 | slice-06 | Developer feeds decimals and leading-dot literals, any whitespace variant, and inputs up to 10 000 chars / 100 nesting levels — getting identical results or position-accurate typed errors in well under 10 ms per 1 000 chars, never a crash or stack overflow | pending | | Ordered last: hardening across the complete language; NFR limits and position accuracy are only meaningful once all constructs from slices 1-5 exist |
 
 Structural check required before handoff: `des validate-feature-delta --require-slice-plan --format=json docs/feature/expression-parser/feature-delta.md` → verdict `accepted`.
@@ -369,6 +369,25 @@ Error-path ratio slice-03: 5/11 (45%, mandate met). Position pins (same conventi
 
 Error-path ratio slice-04: 4/10 (40%, mandate met). **DESIGN Open Question 1 PINNED**: `0 ^ -1` → `DomainError` (math.pow raises ValueError → DomainError per the D15 translation table; mathematically an infinite result, but the D15 mapping is the contract — the "Zero raised to a negative power is mathematically undefined" scenario is the pin). Position pin: `2 ^` → 3 (end of input, where the exponent was expected — same convention as `2 +`). Steps housekeeping: `outcome` fixture + all step params typed `dict[str, object]`; `src/expression_parser/py.typed` marker added (package is D17 strict-typed) → `uv run mypy --strict tests/acceptance` fully clean.
 
+**Slice-05** (`milestone-5-functions.feature`, active-RED 10/12 + 2 coincidental-green pins): file-level `@feature-expression-parser @acceptance` per the hardened tag contract.
+
+| Scenario | Tags | Real-Surface Binding |
+|---|---|---|
+| The square root of nine is three | `@slice-05 @covers-R18 @covers-R24 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A function name works in any letter case | `@slice-05 @covers-R22 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Rounding up a negative number moves toward zero | `@slice-05 @covers-R20 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Rounding down a negative number moves away from zero | `@slice-05 @covers-R21 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Functions compose from the inside out | `@slice-05 @covers-R43 @covers-R19 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Rounding up and rounding down decimals add to a whole number | `@slice-05 @covers-R44 @covers-R2 @covers-R20 @covers-R21 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A negated function result takes part in a bigger formula | `@slice-05 @covers-R45 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| An unknown function name is rejected where the name starts | `@slice-05 @error @covers-R30 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| The square root of a negative number is mathematically undefined | `@slice-05 @error @covers-R33 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A function name broken by a space is not recognised | `@slice-05 @error @covers-R26 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A function without its brackets is rejected where the bracket should be | `@slice-05 @error @covers-R24 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A function with nothing between its brackets is rejected | `@slice-05 @error @covers-R24 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+
+Error-path ratio slice-05: 5/12 (42%, mandate met). Position pins (same convention): `FOO(1)` → 0 (unknown name, name-start offset); `SQ RT(4)` → 0 (`SQ` unknown at its start); `SQRT 4` → 5 (the `4` found where `(` was expected, its own offset); `SQRT()` → 5 (the `)` found where the argument was expected). Scope notes: (a) **R2 pulled into slice-05** — minimal `digits.digits` decimal lexing needed by the `CEIL(1.2) + FLOOR(1.8)` worked example; R3 leading-dot stays slice-06. (b) **R26 split** — function-name-whitespace half covered here (`SQ RT(4)`); number-whitespace half (`1 . 5`) stays slice-06. (c) **R23 (one-line extensibility) deliberately NOT AT-covered** — witnessed by the DELIVER feature-end KPI-5 demonstration (add `ROUND`, diff shows `functions.py` only); the row stays visibly AT-uncovered in the checklist by design; registry closedness is observably pinned by the `FOO(1)` scenario (R30). (d) **Coincidental-green (2/12)**: `FOO(1)` and `SQ RT(4)` passed at authoring — the current lexer's unrecognised-letter rejection happens to emit the same class+position as the final unknown-name rejection (name-start offset). Not skipped; kept as observable-contract pins — DELIVER must keep them green while replacing the mechanism (letters become identifiers; unknown names rejected by the FUNCTIONS registry lookup).
+
 ## Wave: DISTILL / [REF] WS Strategy
 
 Strategy: **in-process driving port** (Architecture-of-Reference Driving default). Pure stateless library with zero external adapters — the real entry point IS the import surface, so the GOOS "first AT = walking skeleton" runs the real `calculate` in-process; subprocess-e2e is exempt (policy case 1: pure library, no CLI/HTTP/hook entry). The `@walking_skeleton` scenario proves lexer → parser → evaluator + typed-error channel + API shape end-to-end on `calculate("42")`.
@@ -416,7 +435,7 @@ Status: **slice-01 covers R1, R25 (partial — surrounding whitespace only; full
 | slice-02 | R6, R7, R8, R9, R29, R32, R37, R42 | `1+2*3`=7, `10-2-3`=5 |
 | slice-03 | R10, R12, R13, R14, R15, R16, R17, R38, R32(bracketed variant `1 / (2 - 2)`) | `(1+2)*3`=9 |
 | slice-04 | R5, R11, R34, R35, R39, R40, R41 | `-2^2`=-4, `2^-3`=0.125, `2^3^2`=512 |
-| slice-05 | R18, R19, R20, R21, R22, R23, R24, R30, R33, R43, R44, R45 | `SQRT(ABS(-16))`=4, `CEIL(1.2)+FLOOR(1.8)`=3, `-(3+SQRT(4))*2`=-10 |
-| slice-06 | R2, R3, R4, R25(full), R26, R36, R46, R47, R48, R49, R50, R51 | — |
+| slice-05 | R2 (pulled in — plain decimals), R18, R19, R20, R21, R22, R23 (feature-end KPI-5 demo, not an AT), R24, R26 (function-name half), R30, R33, R43, R44, R45 | `SQRT(ABS(-16))`=4, `CEIL(1.2)+FLOOR(1.8)`=3, `-(3+SQRT(4))*2`=-10 |
+| slice-06 | R3, R4, R25(full), R26 (number half), R36, R46, R47, R48, R49, R50, R51 | — |
 
 All 52 rows mapped (0 orphans); all nine §4.3 worked examples appear (R37–R45, slices 02–05). DESIGN open questions 1–3 (owner DISTILL) pinned to slices: Q1 `0^-1` expected class → slice-04 AT; Q2 depth-guard on hand-built ASTs → slice-06 (cover parse-produced only unless DELIVER opts in); Q3 `to_source` canonical form → pinned when authoring the slice-06 round-trip PBT.
