@@ -39,7 +39,7 @@ Source spec (SSOT): `/Users/andrealaforgia/dev/personal/nwave-relay-expression-p
 |-------|-----------------|--------|------------|---------------|
 | slice-01 | Developer passes a plain number string to `calculate` and gets the exact double back; empty or garbage input raises `SyntaxError` with a 0-based position — proving the full lexer → parser → evaluator pipeline works end-to-end | shipped | @walking-skeleton | First end-to-end vertical through all three pipeline stages; thin value accepted; every later slice extends this proven spine |
 | slice-02 | Developer computes everyday `+ - * /` formulas and gets textbook answers — precedence (`1 + 2 * 3` = 7) and left-associativity (`10 - 2 - 3` = 5) hold; `1 / 0` raises `DivisionByZero`, never Infinity | shipped | | Ordered second: keystone abstraction — precedence-climbing grammar (expression/term levels) that slices 3-5 hook into; highest everyday value |
-| slice-03 | Developer controls evaluation order with brackets (`(1 + 2) * 3` = 9) and negates any value including `--3` = 3; unary plus and empty brackets `()` are rejected as `SyntaxError` | pending | | Ordered third: extends the grammar with `primary`/`unary` levels that slice-04 (power) and slice-05 (function-call brackets) depend on |
+| slice-03 | Developer controls evaluation order with brackets (`(1 + 2) * 3` = 9) and negates any value including `--3` = 3; unary plus and empty brackets `()` are rejected as `SyntaxError` | shipped | | Ordered third: extends the grammar with `primary`/`unary` levels that slice-04 (power) and slice-05 (function-call brackets) depend on |
 | slice-04 | Developer raises powers with predictable results — right-associativity (`2 ^ 3 ^ 2` = 512), `-2 ^ 2` = -4, `2 ^ -3` = 0.125, `0 ^ 0` = 1; a non-finite result (`10 ^ 1000`) raises `OverflowError`, never inf | pending | | Ordered fourth: requires unary negation from slice-03 to express the `-2^2` vs `2^-3` precedence contract; completes the operator set |
 | slice-05 | Developer calls `SQRT`/`ABS`/`CEIL`/`FLOOR` in any letter case and composes them (`SQRT(ABS(-16))` = 4); `SQRT(-1)` raises `DomainError`, unknown names raise `SyntaxError`; adding a new one-arg function is a one-line registry change | pending | | Ordered fifth: reuses bracket grouping from slice-03 for argument syntax; introduces the extensibility registry once the core grammar is stable |
 | slice-06 | Developer feeds decimals and leading-dot literals, any whitespace variant, and inputs up to 10 000 chars / 100 nesting levels — getting identical results or position-accurate typed errors in well under 10 ms per 1 000 chars, never a crash or stack overflow | pending | | Ordered last: hardening across the complete language; NFR limits and position accuracy are only meaningful once all constructs from slices 1-5 exist |
@@ -333,6 +333,24 @@ Error-path ratio slice-01: 3/6 (50%, ≥40% mandate met). Error names bind per A
 | An operator in place of a number is rejected at that operator | `@slice-02 @error @covers-R29 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
 
 Error-path ratio slice-02: 4/10 (40%, mandate met). Position pins (DISTILL-owned, consistent with slice-01 empty-input-at-0): a dangling operator reports the offset where the missing operand was expected (`"2 +"` → 3, end of input); an operator found where an operand was expected reports that operator's own offset (`"2 * / 3"` → 4). Scope note: R32's bracketed variant `1 / (2 - 2)` needs slice-03 grammar — deferred to slice-03; slice-02 covers R32 bracket-free (`1 / 0`, plus mid-formula propagation `1 / 0 + 5`).
+
+**Slice-03** (`milestone-3-brackets-negation.feature`, active-RED 10/11 + 1 born-green regression pin): file-level `@feature-expression-parser @acceptance` per the hardened tag contract.
+
+| Scenario | Tags | Real-Surface Binding |
+|---|---|---|
+| Brackets change the order of calculation | `@slice-03 @covers-R38 @covers-R14 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Brackets nest inside brackets | `@slice-03 @covers-R15 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A leading minus negates a number | `@slice-03 @covers-R10 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A leading minus negates a whole bracketed group | `@slice-03 @covers-R10 @covers-R14 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Negating twice restores the original value | `@slice-03 @covers-R12 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A negated number can stand inside a product | `@slice-03 @covers-R10 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A leading plus is not a valid way to write a number | `@slice-03 @error @covers-R13 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Empty brackets are rejected where the content is missing | `@slice-03 @error @covers-R17 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A bracket left open is rejected where the closing bracket is missing | `@slice-03 @error @covers-R16 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A closing bracket that was never opened is rejected at that bracket | `@slice-03 @error @covers-R16 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A division that only becomes zero inside brackets is still refused | `@slice-03 @error @covers-R32 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+
+Error-path ratio slice-03: 5/11 (45%, mandate met). Position pins (same convention): `()` → 1 (the `)` found where content was expected, its own offset); `(1` → 2 (end of input, where `)` was expected); `(1 + 2) + 3)` → 11 (trailing `)`, its own offset); `+3` → 0. Unary-vs-power precedence (`-2 ^ 2`) intentionally NOT tested here — R11 is slice-04 scope. Born-green note: the `+3` scenario (R13) passed at authoring — the shipped slice-02 grammar already rejects a leading plus at position 0 as a structural byproduct ("expected a number"); kept as a permanent regression pin (not skipped, nothing to implement for it).
 
 ## Wave: DISTILL / [REF] WS Strategy
 

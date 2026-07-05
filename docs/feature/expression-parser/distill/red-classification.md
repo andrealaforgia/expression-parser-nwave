@@ -1,6 +1,36 @@
 # RED Classification: expression-parser
 
-## Slice-02 (current — active-RED)
+## Slice-03 (current — active-RED)
+
+Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-03), 17 passed (slices 01-02 GREEN + 1 slice-03 born-green)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean.
+Verdict: **10/11 RED-for-right-reason (MISSING_FUNCTIONALITY) + 1 ALREADY_SATISFIED regression pin. Zero BROKEN. Zero SKIPPED. Zero wrong-reason. Handoff to DELIVER unblocked.**
+
+Failure mechanisms: the shipped slice-02 lexer rejects `(` `)` as
+`ExpressionSyntaxError("unrecognised character ...")`; `-` lexes as a binary OPERATOR so a
+leading/prefix minus fails at parse level (`"expected a number"`). Brackets + unary negation
+are the missing functionality; every failure is a step-level `AssertionError` at the port boundary.
+
+| Scenario | Failure | Classification |
+|---|---|---|
+| Brackets change the order of calculation | `AssertionError: formula was unexpectedly rejected: ExpressionSyntaxError("unrecognised character '('")` | MISSING_FUNCTIONALITY ✅ |
+| Brackets nest inside brackets | same | MISSING_FUNCTIONALITY ✅ |
+| A leading minus negates a number | `AssertionError: formula was unexpectedly rejected: ExpressionSyntaxError('expected a number')` | MISSING_FUNCTIONALITY ✅ |
+| A leading minus negates a whole bracketed group | same | MISSING_FUNCTIONALITY ✅ |
+| Negating twice restores the original value | same | MISSING_FUNCTIONALITY ✅ |
+| A negated number can stand inside a product | same | MISSING_FUNCTIONALITY ✅ |
+| A leading plus is not a valid way to write a number | PASSED at authoring — shipped slice-02 grammar already rejects leading `+` at position 0 (structural byproduct) | ALREADY_SATISFIED ✅ (born-green regression pin — DELIVER must keep it green; nothing to implement) |
+| Empty brackets are rejected where the content is missing | `AssertionError: expected position 1, got 0` (lexer rejects `'('` itself; empty-bracket rule missing) | MISSING_FUNCTIONALITY ✅ |
+| A bracket left open is rejected where the closing bracket is missing | `AssertionError: expected position 2, got 0` | MISSING_FUNCTIONALITY ✅ |
+| A closing bracket that was never opened is rejected at that bracket | `AssertionError: expected position 11, got 0` | MISSING_FUNCTIONALITY ✅ |
+| A division that only becomes zero inside brackets is still refused | `AssertionError: expected DivisionByZeroError, got ExpressionSyntaxError` | MISSING_FUNCTIONALITY ✅ |
+
+GREEN = lexer emits LPAREN/RPAREN tokens; parser implements `primary` (bracketed
+expression, empty-bracket + unbalanced-bracket rules at the pinned positions) and
+`unary` (`"-" unary`, unary plus stays rejected) per the D18 grammar; evaluator adds
+`UnaryNegation`. Bracketed `1 / (2 - 2)` then reaches the D15 `== 0.0` pre-check →
+`DivisionByZeroError`.
+
+## Slice-02 (shipped f5fecb8 — GREEN, historical)
 
 Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-02), 6 passed (slice-01 GREEN)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean.
 Verdict: **all 10 RED-for-right-reason (MISSING_FUNCTIONALITY). Zero BROKEN. Zero SKIPPED. Handoff to DELIVER unblocked.**

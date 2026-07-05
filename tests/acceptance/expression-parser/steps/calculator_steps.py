@@ -22,12 +22,13 @@ from expression_parser import (
 scenarios(
     "../walking-skeleton.feature",
     "../milestone-2-arithmetic.feature",
+    "../milestone-3-brackets-negation.feature",
 )
 
 
 @when(parsers.parse('the developer calculates the formula "{formula}"'))
 def calculate_formula(outcome: dict, formula: str) -> None:
-    # covers: R1 R6 R7 R8 R9 R25 R28 R29 R31 R32 R37 R42
+    # covers: R1 R6 R7 R8 R9 R10 R12 R13 R14 R15 R16 R17 R25 R28 R29 R31 R32 R37 R38 R42
     try:
         outcome["result"] = expression_parser.calculate(formula)
     except ExpressionError as error:
@@ -65,7 +66,7 @@ def result_is_exactly(outcome: dict, expected: float) -> None:
 
 @then(parsers.parse("the formula is rejected as invalid at position {position:d}"))
 def rejected_as_invalid_at(outcome: dict, position: int) -> None:
-    # covers: R27 R28 R29 R31 — typed syntax error with 0-based position
+    # covers: R13 R16 R17 R27 R28 R29 R31 — typed syntax error with 0-based position
     error = outcome.get("error")
     assert error is not None, (
         f"formula was accepted (result={outcome.get('result')!r}) "

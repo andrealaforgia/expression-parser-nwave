@@ -16,6 +16,7 @@ from expression_parser.ast_nodes import (
     BinaryOperator,
     Expression,
     NumberLiteral,
+    UnaryNegation,
 )
 from expression_parser.errors import DivisionByZeroError, ExpressionOverflowError
 
@@ -25,6 +26,8 @@ def evaluate(expr: Expression) -> float:
     match expr:
         case NumberLiteral(value=value):
             return value
+        case UnaryNegation(operand=operand):
+            return _require_finite(-evaluate(operand))
         case BinaryOp(op=operator, left=left, right=right):
             return _apply_operator(operator, evaluate(left), evaluate(right))
         case _:
@@ -46,6 +49,11 @@ def _apply_operator(operator: BinaryOperator, left: float, right: float) -> floa
             result = left / right
         case _:
             assert_never(operator)
+    return _require_finite(result)
+
+
+def _require_finite(result: float) -> float:
+    """D15 overflow policy: every evaluation step must stay finite."""
     if not math.isfinite(result):
         raise ExpressionOverflowError("result is not a finite number")
     return result

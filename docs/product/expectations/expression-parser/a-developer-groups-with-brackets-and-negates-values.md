@@ -29,3 +29,7 @@ Explore bracket grouping against precedence (same tokens, different bracketing, 
 - `calculate("()")` must NOT return 0 or be treated as empty — `ExpressionSyntaxError` (SPEC §2.4).
 
 ## Session log (append-only)
+
+| Date | Examiner | Verdict | Observations |
+|------|----------|---------|--------------|
+| 2026-07-05 | nw-user-examiner | PASS | All 11 oracle rows verified: brackets override precedence (9 vs 7), negation/-3 and double negation/--3 correct, bracketed negation -(2+1), deep nesting ((((5)))), unbalanced brackets raise ExpressionSyntaxError with position, division by zero raises DivisionByZeroError (not Infinity), unary plus +3 rejected as error (not 3.0), empty brackets () rejected as error (not 0). |

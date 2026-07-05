@@ -2,20 +2,21 @@
 
 One function per grammar production, index-threading instead of shared
 cursor state -- each helper takes (tokens, index) and returns
-(node, next_index). Slice-02 grammar (SPEC 3):
+(node, next_index). Slice-03 grammar (SPEC 3):
 
     expression = term , { ("+" | "-") , term } ;
-    term       = primary , { ("*" | "/") , primary } ;
-    primary    = number ;
+    term       = unary , { ("*" | "/") , unary } ;
+    unary      = "-" , unary | primary ;
+    primary    = number | "(" , expression , ")" ;
 
 Left-associativity falls out of the iteration: each loop turn folds the
-next operand into the accumulated left node. The unary/power levels
-between term and primary arrive in slices 03/04.
+next operand into the accumulated left node. The power level between
+unary and primary arrives in slice-04.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Final
 
 from expression_parser.ast_nodes import (
@@ -23,6 +24,7 @@ from expression_parser.ast_nodes import (
     BinaryOperator,
     Expression,
     NumberLiteral,
+    UnaryNegation,
 )
 from expression_parser.errors import ExpressionSyntaxError
 from expression_parser.lexer import tokenize
@@ -30,6 +32,8 @@ from expression_parser.tokens import Token, TokenType
 
 _ADDITIVE_OPERATORS: Final[Mapping[str, BinaryOperator]] = {"+": "+", "-": "-"}
 _MULTIPLICATIVE_OPERATORS: Final[Mapping[str, BinaryOperator]] = {"*": "*", "/": "/"}
+
+_OperandParser = Callable[[Sequence[Token], int], tuple[Expression, int]]
 
 
 def parse(source: str) -> Expression:
@@ -52,32 +56,79 @@ def parse(source: str) -> Expression:
 
 def _parse_expression(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
     """expression = term { ("+" | "-") term } (SPEC 3)."""
-    left, index = _parse_term(tokens, index)
-    while (operator := _operator_at(tokens, index, _ADDITIVE_OPERATORS)) is not None:
-        right, index = _parse_term(tokens, index + 1)
-        left = BinaryOp(operator, left, right)
-    return left, index
+    return _parse_left_associative(tokens, index, _ADDITIVE_OPERATORS, _parse_term)
 
 
 def _parse_term(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
-    """term = primary { ("*" | "/") primary } (SPEC 3; unary in slice-03)."""
-    left, index = _parse_primary(tokens, index)
-    while (
-        operator := _operator_at(tokens, index, _MULTIPLICATIVE_OPERATORS)
-    ) is not None:
-        right, index = _parse_primary(tokens, index + 1)
+    """term = unary { ("*" | "/") unary } (SPEC 3)."""
+    return _parse_left_associative(
+        tokens, index, _MULTIPLICATIVE_OPERATORS, _parse_unary
+    )
+
+
+def _parse_left_associative(
+    tokens: Sequence[Token],
+    index: int,
+    operators: Mapping[str, BinaryOperator],
+    parse_operand: _OperandParser,
+) -> tuple[Expression, int]:
+    """operand { operator-in-table operand }, folded into a left-leaning tree.
+
+    Each loop turn folds the next operand into the accumulated left node,
+    which is exactly left-associativity (SPEC 3).
+    """
+    left, index = parse_operand(tokens, index)
+    while (operator := _operator_at(tokens, index, operators)) is not None:
+        right, index = parse_operand(tokens, index + 1)
         left = BinaryOp(operator, left, right)
     return left, index
 
 
+def _parse_unary(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
+    """unary = "-" unary | primary (SPEC 3; power arrives in slice-04)."""
+    if _is_unary_minus(tokens, index):
+        operand, index = _parse_unary(tokens, index + 1)
+        return UnaryNegation(operand), index
+    return _parse_primary(tokens, index)
+
+
 def _parse_primary(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
-    """primary = number (SPEC 3; the production widens in slice-03/05)."""
+    """primary = number | "(" expression ")" (SPEC 3; functions in slice-05)."""
+    if index < len(tokens) and tokens[index].type is TokenType.LPAREN:
+        return _parse_bracketed(tokens, index)
+    number = _expect(tokens, index, TokenType.NUMBER, "expected a number")
+    return NumberLiteral(float(number.lexeme)), index + 1
+
+
+def _parse_bracketed(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
+    """The "(" expression ")" alternative -- ``index`` is at the "("."""
+    inner, index = _parse_expression(tokens, index + 1)
+    _expect(tokens, index, TokenType.RPAREN, "expected ')'")
+    return inner, index + 1
+
+
+def _expect(
+    tokens: Sequence[Token], index: int, token_type: TokenType, message: str
+) -> Token:
+    """The token at ``index`` if it has ``token_type``, else raise.
+
+    Position policy (R16): past the last token the error points just past
+    it (_end_position); otherwise it points at the offending token.
+    """
     if index == len(tokens):
-        raise ExpressionSyntaxError("expected a number", _end_position(tokens))
+        raise ExpressionSyntaxError(message, _end_position(tokens))
     token = tokens[index]
-    if token.type is not TokenType.NUMBER:
-        raise ExpressionSyntaxError("expected a number", token.position)
-    return NumberLiteral(float(token.lexeme)), index + 1
+    if token.type is not token_type:
+        raise ExpressionSyntaxError(message, token.position)
+    return token
+
+
+def _is_unary_minus(tokens: Sequence[Token], index: int) -> bool:
+    """True when the token at ``index`` is a "-" starting a negation."""
+    if index == len(tokens):
+        return False
+    token = tokens[index]
+    return token.type is TokenType.OPERATOR and token.lexeme == "-"
 
 
 def _operator_at(
