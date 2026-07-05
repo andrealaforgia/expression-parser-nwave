@@ -30,3 +30,7 @@ Explore literal edges (leading dot, trailing dot, split number); whitespace inva
 - The 1 000-char expression must NOT take anywhere near 10 ms or show super-linear slowdown when doubled in length.
 
 ## Session log (append-only)
+
+| date | examiner | verdict | observations |
+|------|----------|---------|--------------|
+| 2026-07-05 | nw-user-examiner | PASS | All 7 positive oracle rows verified (decimals, whitespace invariance, 99-deep nesting, <1ms timing, error position accuracy). All 4 negative rows verified (space-in-number rejected, 150-deep raises typed error not RecursionError, >10k chars rejected gracefully, no NaN/Infinity). Timing avg 0.5ms/max 0.7ms for ~1000-char expressions (far under 10ms). Deterministic. 14 hostile inputs all handled with typed errors or correct computation. Zero crashes, zero raw Python exceptions. |

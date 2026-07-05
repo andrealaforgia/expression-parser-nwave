@@ -1,6 +1,46 @@
 # RED Classification: expression-parser
 
-## Slice-05 (current — active-RED)
+## Slice-06 Phase C reloop, cycle 1 (AT_GAP_IN_DELIVERY_SCOPE — current)
+
+Crafter's A_GREEN flagged a residual: the D14 depth guard covers bracket/function
+nesting, but two grammar recursions were un-guarded and un-pinned. Two new `@error
+@covers-R47` scenarios added to `milestone-6-hardening.feature`; both formulas stay
+within the 10 000-char length limit so they isolate RECURSION depth, not length.
+
+Run: `uv run pytest tests/acceptance tests/property tests/nfr -q` — **2 failed (the 2 new scenarios), 68 passed (everything previously green stays green)**, 0 collection errors, 0 skipped. `ruff check` + `mypy --strict` clean.
+Verdict: **2/2 RED-for-right-reason (MISSING_FUNCTIONALITY, crash captured). Zero regressions. Reloop scope closed.**
+
+| Scenario | Formula | Failure | Classification |
+|---|---|---|---|
+| An absurdly long chain of minus signs is refused, never a crash | `"-" * 5000 + "7"` (5 001 chars) | `AssertionError: expected ExpressionSyntaxError('expression too complex'), got RecursionError` — un-guarded `_parse_unary` recursion | MISSING_FUNCTIONALITY ✅ (crash noted) |
+| A power tower stacked beyond reason is refused, never a crash | `"2^" * 3000 + "2"` (6 001 chars) | same — un-guarded right-associative exponent recursion | MISSING_FUNCTIONALITY ✅ (crash noted) |
+
+GREEN = the D14 depth accounting extends to ALL grammar recursion (unary chains and
+exponent towers included), raising typed `ExpressionSyntaxError("expression too
+complex")` — never `RecursionError` (SPEC 6).
+
+## Slice-06 initial authoring (historical for this reloop)
+
+Run: `uv run pytest tests/acceptance tests/property tests/nfr -q` — **7 failed (slice-06), 61 passed (49 shipped GREEN + 12 slice-06 born-green pins)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean; `uv run mypy --strict tests/acceptance tests/property tests/nfr` clean.
+Verdict: **7/19 RED-for-right-reason (MISSING_FUNCTIONALITY) + 12 ALREADY_SATISFIED/COINCIDENTAL pins. Zero BROKEN (the two propagated RecursionErrors ARE the defect under test, not fixture bugs). Zero SKIPPED. Handoff to DELIVER unblocked.**
+
+Missing functionality: leading-dot lexing, D14 length/depth guards ("expression too complex"), non-crashing evaluation of long/deep parse trees (the shipped recursive evaluator RecursionErrors on a left-deep 2500-term sum), and `printer.py::to_source` (stub raises NotImplementedError).
+
+| Test | Failure | Classification |
+|---|---|---|
+| A fraction can be written with a leading dot | `AssertionError: formula was unexpectedly rejected: ExpressionSyntaxError("unrecognised character '.'")` | MISSING_FUNCTIONALITY ✅ |
+| Brackets nested beyond the limit are refused, never a crash | `AssertionError: expected ExpressionSyntaxError('expression too complex'), got RecursionError` (crash captured by the step) | MISSING_FUNCTIONALITY ✅ (crash noted — depth guard absent) |
+| A formula just under ten thousand characters is handled | `AssertionError: formula was unexpectedly rejected: RecursionError` — recursive evaluator overflows on a left-deep 2500-term tree | MISSING_FUNCTIONALITY ✅ (crash noted — R46 requires handling; iterative evaluation or equivalent needed) |
+| A formula longer than ten thousand characters is refused | `AssertionError: expected ExpressionSyntaxError('expression too complex'), got RecursionError` | MISSING_FUNCTIONALITY ✅ (length guard absent) |
+| `test_round_trip_via_to_source` | `NotImplementedError: to_source is implemented in slice-06` (falsifying example: `NumberLiteral(0.0)`) | MISSING_FUNCTIONALITY ✅ (printer.py; canonical form pinned in the module docstring — OQ3) |
+| `test_nesting_beyond_limit_never_stack_overflows` (nfr) | raw `RecursionError` propagates — deliberately uncaught: "no RecursionError" IS the invariant | MISSING_FUNCTIONALITY ✅ (crash noted) |
+| `test_input_at_10000_char_limit_is_handled` (nfr) | raw `RecursionError` propagates | MISSING_FUNCTIONALITY ✅ (crash noted) |
+
+Born-green pins (12 — nothing to implement, DELIVER must keep green): no-space + extra-space whitespace variants (R25, lexer skipped whitespace since slice-01); `1 . 5` → 2, `1.` → 1, `2e10` → 1 (class+position coincide with the final rejection offsets); 100-deep nesting handled (Gherkin + nfr — current recursion headroom suffices at the limit); determinism (R49); perf budget `<10ms/1k chars` (R48, median ~well under); `finite-or-typed-error` (R36 — div-zero/overflow guards shipped slices 02/04); `ABS >= 0` + `FLOOR <= x <= CEIL` (R51 — functions shipped slice-05).
+
+GREEN = lexer accepts `.digits` and rejects malformed decimals at the pinned offsets; D14 guards `MAX_SOURCE_LENGTH = 10_000` / `MAX_NESTING_DEPTH = 100` raising `ExpressionSyntaxError("expression too complex")`; evaluation survives 10k-char inputs without stack overflow (iterative walk or bounded recursion, ADR-002); `printer.py::to_source` implemented to the pinned canonical form: numbers `str(value)`, functions `NAME(inner)` UPPERCASE, unary `(-inner)`, binary `(left op right)` fully bracketed.
+
+## Slice-05 (shipped 2b164d4 — GREEN, historical)
 
 Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-05), 39 passed (slices 01-04 GREEN + 2 slice-05 coincidental-green)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean; `uv run mypy --strict tests/acceptance` clean.
 Verdict: **10/12 RED-for-right-reason (MISSING_FUNCTIONALITY) + 2 COINCIDENTAL_GREEN observable pins. Zero BROKEN. Zero SKIPPED. Zero wrong-reason. Handoff to DELIVER unblocked.**

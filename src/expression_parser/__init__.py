@@ -18,6 +18,7 @@ from expression_parser.errors import (
 )
 from expression_parser.evaluator import evaluate
 from expression_parser.parser import parse
+from expression_parser.printer import to_source
 
 __all__ = [
     "DivisionByZeroError",
@@ -31,11 +32,3 @@ __all__ = [
     "parse",
     "to_source",
 ]
-
-
-def to_source(expr: Expression) -> str:
-    """Render an Expression back to source text (D16).
-
-    Stub until slice-06 (round-trip property); no slice-01 AT touches it.
-    """
-    raise NotImplementedError("to_source is implemented in slice-06")

@@ -61,3 +61,20 @@ DomainError, ExpressionOverflowError).
 | R50 | Round-trip property: for any generated valid AST, `to_source` then re-parse yields an equivalent AST (SPEC 7.3, D16) | functional |
 | R51 | Properties: `ABS(x) >= 0` and `FLOOR(x) <= x <= CEIL(x)` for all finite results (SPEC 7.3) | functional |
 | R52 | `parse` and `evaluate` are usable as separate steps; `calculate` = parse + evaluate; the API is pure and stateless — same input, same output, no I/O (SPEC 5.1, 5.2) | functional |
+
+## Coverage status (updated at slice-06 authoring — all slices now on disk)
+
+- **51/52 rows carry an AT coverage marker** (`@covers-Rn` Gherkin tags across
+  `tests/acceptance/expression-parser/*.feature` slices 01-06, plus `# covers: Rn`
+  body comments in `tests/property/test_spec_properties.py` and
+  `tests/nfr/test_limits_and_performance.py`).
+- **R23 (one-line function extensibility, build) is deliberately NOT AT-covered** —
+  witnessed by the DELIVER feature-end KPI-5 demonstration (add `ROUND`; diff shows a
+  `functions.py` entry only). Visible-by-design gap, not an omission. Registry
+  closedness is observably pinned by R30 (`FOO(1)` rejection).
+- Row moves during delivery (recorded in the feature-delta Scenario List): R2 pulled
+  slice-06 -> slice-05 (decimals needed by the R44 worked example); R26 split
+  (function-name half slice-05, number half slice-06); R32 bracketed variant
+  slice-02 -> slice-03.
+- Categories: functional/validation/e2e/nfr covered by ATs; build = R23 (see above);
+  ui/security = no rows exist in SPEC (recorded, not silently absent).

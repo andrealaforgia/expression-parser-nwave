@@ -35,7 +35,7 @@ def tokenize(source: str) -> list[Token]:
         if character in _WHITESPACE:
             position += 1
             continue
-        if character in _DIGITS:
+        if character in _DIGITS or _starts_leading_dot_literal(source, position):
             number_token = _scan_number(source, position)
             tokens.append(number_token)
             position += len(number_token.lexeme)
@@ -57,11 +57,21 @@ def tokenize(source: str) -> list[Token]:
     return tokens
 
 
+def _starts_leading_dot_literal(source: str, position: int) -> bool:
+    """True when a '.' begins a leading-dot literal like '.5' (R3)."""
+    return (
+        source[position] == "."
+        and position + 1 < len(source)
+        and source[position + 1] in _DIGITS
+    )
+
+
 def _scan_number(source: str, start: int) -> Token:
-    """number = digits [ "." digits ] (R2; leading-dot literals in slice-06).
+    """number = digits [ "." digits ] | "." digits (R2, R3).
 
     A dot not followed by a digit is never consumed -- it surfaces as an
-    unrecognised character at its own position.
+    unrecognised character at its own position (R4: "1." rejected at the
+    dot, "1 . 5" rejected at the stray dot).
     """
     end = _index_past_run(source, start, _DIGITS)
     if end + 1 < len(source) and source[end] == "." and source[end + 1] in _DIGITS:

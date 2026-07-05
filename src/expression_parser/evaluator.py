@@ -1,9 +1,12 @@
 """Evaluator: post-order walk of the Expression AST (SPEC 4).
 
 Dispatch via match + assert_never so mypy proves exhaustiveness over the
-closed Expression union and the BinaryOperator alphabet (D10). Overflow
-policy per D15: every arithmetic step is checked with math.isfinite;
-division by zero is pre-checked before dividing.
+closed Expression union and the BinaryOperator alphabet (D10). The walk
+is iterative (explicit work stack, no call-stack recursion): a
+left-deep BinaryOp chain -- what a 10 000-character flat sum parses
+into (D14) -- evaluates without approaching the interpreter recursion
+limit. Overflow policy per D15: every arithmetic step is checked with
+math.isfinite; division by zero is pre-checked before dividing.
 """
 
 from __future__ import annotations
@@ -29,17 +32,48 @@ from expression_parser.functions import FUNCTIONS
 
 def evaluate(expr: Expression) -> float:
     """Evaluate a parsed Expression to an IEEE-754 double."""
-    match expr:
+    results: list[float] = []
+    pending: list[tuple[Expression, bool]] = [(expr, False)]
+    while pending:
+        node, children_evaluated = pending.pop()
+        if children_evaluated:
+            results.append(_combine(node, results))
+            continue
+        pending.append((node, True))
+        pending.extend((child, False) for child in _children_newest_first(node))
+    return results[0]
+
+
+def _combine(node: Expression, results: list[float]) -> float:
+    """Fold one node whose children's values sit on top of ``results``."""
+    match node:
         case NumberLiteral(value=value):
             return value
-        case UnaryNegation(operand=operand):
-            return _require_finite(-evaluate(operand))
-        case BinaryOp(op=operator, left=left, right=right):
-            return _apply_operator(operator, evaluate(left), evaluate(right))
-        case FunctionCall(name=name, argument=argument):
-            return _apply_function(name, evaluate(argument))
+        case UnaryNegation():
+            return _require_finite(-results.pop())
+        case BinaryOp(op=operator):
+            right = results.pop()
+            left = results.pop()
+            return _apply_operator(operator, left, right)
+        case FunctionCall(name=name):
+            return _apply_function(name, results.pop())
         case _:
-            assert_never(expr)
+            assert_never(node)
+
+
+def _children_newest_first(node: Expression) -> tuple[Expression, ...]:
+    """Children ordered so the LIFO work stack evaluates left before right."""
+    match node:
+        case NumberLiteral():
+            return ()
+        case UnaryNegation(operand=operand):
+            return (operand,)
+        case BinaryOp(left=left, right=right):
+            return (right, left)
+        case FunctionCall(argument=argument):
+            return (argument,)
+        case _:
+            assert_never(node)
 
 
 def _apply_operator(operator: BinaryOperator, left: float, right: float) -> float:
