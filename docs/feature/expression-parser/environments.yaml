@@ -1,0 +1,46 @@
+# Environment matrix SSOT for feature: expression-parser
+# Parsed by DISTILL (Mandate 4). Owner: platform-architect (DEVOPS wave).
+feature: expression-parser
+deliverable_type: library # pure stateless Python package; no runtime deployment
+
+environments:
+  local-dev:
+    os: macOS (any POSIX acceptable)
+    python: ">=3.12"
+    env_manager: uv # uv-managed .venv, isolated from system Python
+    commands:
+      test: uv run pytest
+      lint: uv run ruff check . && uv run ruff format --check .
+      typecheck: uv run mypy --strict src
+      layers: uv run lint-imports
+      mutation: uv run mutmut run
+      build: uv build
+    purpose: slice development; pre-push mirrors CI stages 1-5
+
+  ci:
+    os: ubuntu-latest
+    platform: github-actions
+    python: ">=3.12" # provisioned by uv
+    env_manager: uv
+    commands: same-as-local-dev # byte-identical invocations, zero drift
+    purpose: merge gate (all 8 stages) + release artifact build
+
+coexistence:
+  - pair: uv-venv / system-python
+    verdict: isolated # uv never touches system site-packages
+  - pair: expression_parser / nwave-des-tooling
+    verdict: disjoint # feature code stdlib-only under src/expression_parser/; des reads docs/** only
+  - pair: dev-toolchain / runtime-deps
+    verdict: strict-separation # dev group only; wheel ships zero runtime deps (ADR-001)
+
+platform_coverage:
+  runtime: any platform with CPython >=3.12 # zero deps, locale-independent, no I/O
+  ci_matrix: ubuntu-latest single-OS # pure-Python, IEEE-754 semantics identical across OS
+
+deployment:
+  target: none # library — semantic-versioned wheel via `uv build`
+  rollback: consumer version pinning to previous release
+  assumptions:
+    - no staging/production environments
+    - no runtime telemetry (SPEC 5.2 purity); KPIs measured in CI
+    - git repo initialized in DELIVER; trunk-based, CI on main pushes + PRs

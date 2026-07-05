@@ -1,0 +1,32 @@
+# Expectation Charter: a-developer-uses-math-functions-in-any-letter-case
+
+## Intent
+
+An application developer calls SQRT/ABS/CEIL/FLOOR in whatever letter case they prefer, composes them freely inside formulas, and gets typed refusals for domain violations and unknown names — never NaN, never a guess. (Slice 05.)
+
+## Preconditions & start recipe
+
+- Library importable in a scratch script or REPL.
+- Recipe: `calculate("SQRT(9)")`, `calculate("sqrt(4)")`, `calculate("Sqrt(4)")`, `calculate("SQRT(ABS(-16))")`, `calculate("CEIL(1.2) + FLOOR(1.8)")`, `calculate("CEIL(-2.5)")`, `calculate("FLOOR(-2.5)")`, `calculate("-(3 + SQRT(4)) * 2")`, `calculate("SQRT(-1)")`, `calculate("FOO(1)")`, `calculate("SQ RT(4)")`.
+
+## Charter (what to explore)
+
+Explore case variants (upper, lower, mixed); function composition and functions embedded in larger expressions; the negative-argument rounding direction of CEIL/FLOOR; domain violations; unknown and malformed function names.
+
+## Expected observations (oracle)
+
+**Positive:**
+- `calculate("SQRT(9)")` → `3.0`; `calculate("sqrt(4)")` and `calculate("Sqrt(4)")` → `2.0` (case-insensitive, SPEC §2.5/§7.5).
+- `calculate("SQRT(ABS(-16))")` → exactly `4.0` (SPEC §4.3).
+- `calculate("CEIL(1.2) + FLOOR(1.8)")` → exactly `3.0` (SPEC §4.3).
+- `calculate("CEIL(-2.5)")` → `-2.0` and `calculate("FLOOR(-2.5)")` → `-3.0` (toward +∞/−∞, SPEC §2.5).
+- `calculate("-(3 + SQRT(4)) * 2")` → exactly `-10.0` (SPEC §4.3).
+- `calculate("FOO(1)")` → `SyntaxError` (unknown function name) with the name's position.
+
+**Negative (must NOT happen):**
+- `calculate("SQRT(-1)")` must NOT return `NaN` or any number — it must raise `DomainError` (SPEC §4.2).
+- `calculate("CEIL(-2.5)")` must NOT return `-3.0` (rounding away from zero is a wrong value).
+- `calculate("SQ RT(4)")` must NOT be accepted — whitespace inside a function name is a `SyntaxError` (SPEC §2.6).
+- `calculate("FOO(1)")` must NOT fall back to any default or return the argument unchanged.
+
+## Session log (append-only)

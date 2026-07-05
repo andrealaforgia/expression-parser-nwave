@@ -1,0 +1,29 @@
+# Expectation Charter: a-developer-raises-powers-and-gets-the-spec-answers
+
+## Intent
+
+An application developer uses the power operator and gets the exact spec-mandated results — right-associativity, the subtle negation/power precedence, fractional exponent results, the `0^0 = 1` convention — and an astronomically large result is a typed OverflowError, never a silent `inf`. (Slice 04.)
+
+## Preconditions & start recipe
+
+- Library importable in a scratch script or REPL.
+- Recipe: `calculate("2 ^ 3 ^ 2")`, `calculate("-2 ^ 2")`, `calculate("(-2) ^ 2")`, `calculate("2 ^ -3")`, `calculate("0 ^ 0")`, `calculate("10 ^ 1000")`.
+
+## Charter (what to explore)
+
+Explore associativity with chained powers; the four-way interplay of `-` and `^` (`-2^2`, `(-2)^2`, `2^-3`, `-2^-2`); overflow from a single power step and from a power buried mid-expression (`1 + 10 ^ 1000`).
+
+## Expected observations (oracle)
+
+**Positive:**
+- `calculate("2 ^ 3 ^ 2")` → exactly `512.0`, not 64.0 (right-associative, SPEC §2.2/§4.3).
+- `calculate("-2 ^ 2")` → exactly `-4.0`; `calculate("(-2) ^ 2")` → `4.0` (SPEC §2.3).
+- `calculate("2 ^ -3")` → exactly `0.125` (SPEC §4.3).
+- `calculate("0 ^ 0")` → `1.0` (SPEC §4.2 convention).
+
+**Negative (must NOT happen):**
+- `calculate("10 ^ 1000")` must NOT silently return `inf`/`Infinity` or any number — it must raise `OverflowError` (SPEC §4.2).
+- `calculate("1 + 10 ^ 1000")` must NOT return a number either — non-finite at ANY step raises `OverflowError`.
+- `calculate("2 ^ 3 ^ 2")` must NOT return `64.0` (that would be silent left-associativity — a wrong value, worse than an error).
+
+## Session log (append-only)

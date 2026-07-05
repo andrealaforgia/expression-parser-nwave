@@ -1,0 +1,75 @@
+# Component manifest — expression-parser (DESIGN wave output)
+# NOTE: greenfield — sut symbols reference DESIGNED paths; src/ is created in DELIVER.
+# The nWave validator (scripts.cli.validate_component_manifest) is not vendored in this
+# workspace; schema-shape follows nw-architecture-patterns SKILL reference. Crafter must
+# keep these symbols stable; grep-findability holds once slice-01 lands.
+schema_version: 1
+feature: expression-parser
+
+unbounded-input-domains:
+  - id: untrusted-source-text
+    sut: src/expression_parser/parser.py::parse
+    domain: >
+      Any Python str: arbitrary Unicode content and length (0 to >10_000 chars),
+      any mix of valid tokens, garbage characters, whitespace variants, dangling
+      operators, unknown identifiers. Reached identically via api.py::calculate.
+    why-unbounded: "public API accepts untrusted end-user formula text verbatim"
+    canonical-category: C6
+    declared-at: design
+  - id: bracket-nesting-depth
+    sut: src/expression_parser/parser.py::parse
+    domain: >
+      Unbounded bracket/function-argument/unary nesting depth in otherwise valid
+      source. Must succeed to depth 100 and raise ExpressionSyntaxError
+      ("expression too complex") beyond — never a RecursionError or crash.
+    why-unbounded: "nesting depth grows with input; interpreter stack is finite"
+    canonical-category: C6
+    declared-at: design
+  - id: numeric-magnitude-overflow
+    sut: src/expression_parser/evaluator.py::evaluate
+    domain: >
+      Intermediate and final values span the full IEEE-754 double range and
+      beyond (e.g. 10 ^ 1000). Non-finite at any step must raise
+      ExpressionOverflowError, never return inf/NaN.
+    why-unbounded: "operand magnitudes are user-controlled; ^ grows super-exponentially"
+    canonical-category: C6
+    declared-at: design
+  - id: function-argument-domain
+    sut: src/expression_parser/evaluator.py::evaluate
+    domain: >
+      Function arguments are arbitrary computed doubles; values outside a
+      function's mathematical domain (SQRT of negatives; ^ producing complex /
+      math-domain failures) must raise DomainError.
+    why-unbounded: "argument value is the result of arbitrary sub-expression evaluation"
+    canonical-category: C6
+    declared-at: design
+  - id: hand-built-ast-depth
+    sut: src/expression_parser/evaluator.py::evaluate
+    domain: >
+      evaluate() is public and accepts consumer-constructed Expression trees of
+      arbitrary depth, bypassing the parser's guard; the evaluator's mirrored
+      depth guard must trip typed, not crash.
+    why-unbounded: "AST construction is not gated by parse(); frozen dataclasses compose freely"
+    canonical-category: C6
+    declared-at: design
+
+typed-error-set:
+  - port: expression_parser.parse
+    errors: [ExpressionSyntaxError]
+  - port: expression_parser.evaluate
+    errors: [DivisionByZeroError, DomainError, ExpressionOverflowError, ExpressionSyntaxError]
+  - port: expression_parser.calculate
+    errors: [ExpressionSyntaxError, DivisionByZeroError, DomainError, ExpressionOverflowError]
+
+port-invariants:
+  - port: expression_parser.calculate
+    invariants:
+      - "pure and deterministic: same source string -> same float or same typed error"
+      - "never returns NaN or +/-Infinity; never raises outside the ExpressionError hierarchy"
+      - "ExpressionSyntaxError.position is a 0-based char offset into the given source"
+  - port: expression_parser.evaluate
+    invariants:
+      - "does not mutate the given Expression; repeat evaluation yields identical results"
+  - port: expression_parser.to_source
+    invariants:
+      - "parse(to_source(expr)) is structurally equal to expr for every valid Expression (round-trip, SPEC 7.3)"

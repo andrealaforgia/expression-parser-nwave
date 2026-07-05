@@ -1,0 +1,34 @@
+schema_version: 1
+
+jobs:
+  - id: job-embed-safe-formula-evaluation
+    status: validated
+    persona: application-developer
+    job_story: >
+      When I need to let users enter arithmetic formulas as text,
+      I want a safe, deterministic parse/evaluate component with typed errors,
+      so I can embed calculation without eval() risks.
+    dimensions:
+      functional: >
+        Parse and evaluate arithmetic expressions (+ - * / ^, brackets,
+        negation, SQRT/ABS/CEIL/FLOOR) from untrusted strings into IEEE-754
+        doubles, with every failure surfaced as a typed error carrying a
+        message and (for parse errors) a 0-based position.
+      emotional: >
+        Confidence that no user input can crash the process, hang it, or
+        smuggle a NaN/Infinity into downstream computation.
+      social: >
+        Ship formula support without a security review flagging eval()/exec()
+        usage; expose clean typed errors the team can map to user-facing
+        messages.
+    forces:
+      push: "eval()/exec() on user input is a security and correctness liability; ad-hoc regex calculators give silently wrong precedence."
+      pull: "One pure function call (calculate) returning a finite double or a typed, positioned error; extensible function registry."
+      anxiety: "Edge cases (0^0, -2^2, 1/0, deep nesting) behaving differently from the spec; hidden NaN/Infinity leaking into stored data."
+      habit: "Reaching for eval() or a heavyweight math library with a larger surface than needed."
+    opportunity:
+      importance: 8
+      satisfaction: 3
+      score: 13  # importance + max(importance - satisfaction, 0)
+    features:
+      - expression-parser

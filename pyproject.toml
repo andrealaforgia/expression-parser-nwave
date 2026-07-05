@@ -1,0 +1,28 @@
+[project]
+name = "expression-parser"
+version = "0.1.0"
+description = "Safe, deterministic arithmetic expression parser/evaluator (SPEC Draft v0.1)"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-bdd>=8.1",
+    "hypothesis>=6.130",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/expression_parser"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# pytest-bdd binding modules (steps/*_steps.py call scenarios(...)) are test modules
+python_files = ["test_*.py", "*_steps.py"]
+filterwarnings = [
+    "ignore::pytest.PytestUnknownMarkWarning",
+]

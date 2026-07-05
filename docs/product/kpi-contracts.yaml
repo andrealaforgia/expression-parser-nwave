@@ -1,0 +1,56 @@
+# KPI instrumentation contracts SSOT. Owner: platform-architect (DEVOPS wave).
+# Source KPIs: docs/feature/expression-parser/feature-delta.md (DISCUSS / Outcome KPIs).
+# Alert channel for all KPIs: CI failure (no runtime telemetry — pure library).
+feature: expression-parser
+alert_channel: ci-failure
+
+kpis:
+  - id: kpi-1-worked-examples
+    outcome: exact SPEC 4.3 result for every worked example
+    measured_by:
+      ci_stage: acceptance-tests # stage 5
+      artifact: pytest-bdd AT suite over SPEC 4.3 table
+      at_tags: "@covers-R37 .. @covers-R45 (requirement-checklist rows; authored in slices 02-05)"
+    threshold: 9/9 exact match (100%)
+    alert: ci-failure
+
+  - id: kpi-2-typed-errors
+    outcome: correct typed error class + 0-based position for every SPEC 4.2 case
+    measured_by:
+      ci_stage: acceptance-tests # stage 5
+      artifact: pytest-bdd AT suite over SPEC 4.2 table + position assertions
+      at_tags: "@error scenarios @covers-R27 .. @covers-R36; slice-01 delivers R27/R28/R31"
+    threshold: 100% of 4.2 rows
+    alert: ci-failure
+
+  - id: kpi-3-finite-or-typed-error
+    outcome: never NaN / +-Infinity / silent wrong value from calculate
+    measured_by:
+      ci_stage: unit-property-tests # stage 4
+      artifact: hypothesis property runs (finite-or-typed-error, round-trip via to_source, ABS(x)>=0, FLOOR<=x<=CEIL)
+    threshold: 0 counterexamples
+    alert: ci-failure
+
+  - id: kpi-4-performance-limits
+    outcome: 1000-char expression evaluated <10ms; 10k chars / 100 nesting no stack overflow
+    measured_by:
+      ci_stage: benchmark-budget # stage 6
+      artifact: time-budget tests + depth probes at 100 and 150 levels (SPEC 6)
+    threshold: <10ms per 1000 chars; limits handled without crash
+    alert: ci-failure
+
+  - id: kpi-5-extensibility
+    outcome: new one-arg function added via 1-line registry change
+    measured_by:
+      ci_stage: deliver-demonstration # DELIVER wave, SPEC 5.3
+      artifact: extensibility demo diff (ROUND entry in functions.py + tests only)
+    threshold: 1 dict entry; zero lexer/parser/evaluator edits
+    alert: review-gate-failure
+
+  - id: kpi-6-mutation-resilience
+    outcome: test suite kills mutants on core modules
+    measured_by:
+      ci_stage: mutation # stage 7, per-feature
+      artifact: mutmut report on src/expression_parser/
+    threshold: kill-rate >=80% overall; survivors ~0 on parser.py and evaluator.py
+    alert: ci-failure

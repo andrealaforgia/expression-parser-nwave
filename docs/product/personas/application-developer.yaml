@@ -1,0 +1,25 @@
+schema_version: 1
+
+persona:
+  id: application-developer
+  name: "Application Developer"
+  archetype: "Developer embedding a calculation capability in their product"
+  context: >
+    Builds an application (spreadsheet-like tool, pricing engine, report
+    builder) where end users type arithmetic formulas as text. Integrates
+    third-party libraries through their public API; evaluates them in a
+    scratch script or REPL before committing.
+  goals:
+    - "Turn an untrusted formula string into a correct number with one call."
+    - "Distinguish failure kinds programmatically (syntax vs division-by-zero vs domain vs overflow) and point users at the offending character."
+    - "Add a new one-argument function without forking the library."
+  pains:
+    - "eval() on user input is a security incident waiting to happen."
+    - "NaN/Infinity leaking silently into persisted data."
+    - "Parsers that crash or stack-overflow on hostile/deeply nested input."
+  expectations:
+    - "Pure, stateless API: parse / evaluate / calculate; same input, same output."
+    - "Typed errors, never sentinel values."
+    - "Sub-10ms evaluation for 1k-char expressions."
+  jobs:
+    - job-embed-safe-formula-evaluation
