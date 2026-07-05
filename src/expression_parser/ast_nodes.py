@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-type BinaryOperator = Literal["+", "-", "*", "/"]
+type BinaryOperator = Literal["+", "-", "*", "/", "^"]
 
 
 @dataclass(frozen=True, slots=True)

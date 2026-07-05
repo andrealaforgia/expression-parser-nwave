@@ -18,7 +18,11 @@ from expression_parser.ast_nodes import (
     NumberLiteral,
     UnaryNegation,
 )
-from expression_parser.errors import DivisionByZeroError, ExpressionOverflowError
+from expression_parser.errors import (
+    DivisionByZeroError,
+    DomainError,
+    ExpressionOverflowError,
+)
 
 
 def evaluate(expr: Expression) -> float:
@@ -47,9 +51,27 @@ def _apply_operator(operator: BinaryOperator, left: float, right: float) -> floa
             if right == 0.0:
                 raise DivisionByZeroError("division by zero")
             result = left / right
+        case "^":
+            result = _raise_to_power(left, right)
         case _:
             assert_never(operator)
     return _require_finite(result)
+
+
+def _raise_to_power(base: float, exponent: float) -> float:
+    """base ^ exponent via math.pow under the D15 translation table.
+
+    ValueError (mathematically undefined, e.g. 0 ^ -1) -> DomainError;
+    OverflowError (finite operands, oversized result, e.g. 10 ^ 1000) ->
+    ExpressionOverflowError. 0 ^ 0 = 1 (R35) needs no special case:
+    math.pow(x, 0.0) returns 1.0 by documented contract -- the AT pins it.
+    """
+    try:
+        return math.pow(base, exponent)
+    except ValueError as error:
+        raise DomainError("power is mathematically undefined") from error
+    except OverflowError as error:
+        raise ExpressionOverflowError("result is too large to represent") from error
 
 
 def _require_finite(result: float) -> float:

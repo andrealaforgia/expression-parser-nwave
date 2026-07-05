@@ -2,16 +2,17 @@
 
 One function per grammar production, index-threading instead of shared
 cursor state -- each helper takes (tokens, index) and returns
-(node, next_index). Slice-03 grammar (SPEC 3):
+(node, next_index). Slice-04 grammar (SPEC 3):
 
     expression = term , { ("+" | "-") , term } ;
     term       = unary , { ("*" | "/") , unary } ;
-    unary      = "-" , unary | primary ;
+    unary      = "-" , unary | power ;
+    power      = primary , [ "^" , unary ] ;
     primary    = number | "(" , expression , ")" ;
 
 Left-associativity falls out of the iteration: each loop turn folds the
-next operand into the accumulated left node. The power level between
-unary and primary arrives in slice-04.
+next operand into the accumulated left node. Power is right-associative
+because its exponent recurses back into unary (SPEC 2.2/2.3).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from expression_parser.tokens import Token, TokenType
 
 _ADDITIVE_OPERATORS: Final[Mapping[str, BinaryOperator]] = {"+": "+", "-": "-"}
 _MULTIPLICATIVE_OPERATORS: Final[Mapping[str, BinaryOperator]] = {"*": "*", "/": "/"}
+_POWER_OPERATORS: Final[Mapping[str, BinaryOperator]] = {"^": "^"}
 
 _OperandParser = Callable[[Sequence[Token], int], tuple[Expression, int]]
 
@@ -85,11 +87,26 @@ def _parse_left_associative(
 
 
 def _parse_unary(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
-    """unary = "-" unary | primary (SPEC 3; power arrives in slice-04)."""
+    """unary = "-" unary | power (SPEC 3)."""
     if _is_unary_minus(tokens, index):
         operand, index = _parse_unary(tokens, index + 1)
         return UnaryNegation(operand), index
-    return _parse_primary(tokens, index)
+    return _parse_power(tokens, index)
+
+
+def _parse_power(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:
+    """power = primary [ "^" unary ] (SPEC 3).
+
+    The base is a primary, never a bare negation, so -2 ^ 2 negates the
+    power (R39). The exponent recurses into unary, which yields both
+    right-associativity (2 ^ 3 ^ 2 == 2 ^ (3 ^ 2), R41) and a signed
+    exponent (2 ^ -3, R40).
+    """
+    base, index = _parse_primary(tokens, index)
+    if (operator := _operator_at(tokens, index, _POWER_OPERATORS)) is None:
+        return base, index
+    exponent, index = _parse_unary(tokens, index + 1)
+    return BinaryOp(operator, base, exponent), index
 
 
 def _parse_primary(tokens: Sequence[Token], index: int) -> tuple[Expression, int]:

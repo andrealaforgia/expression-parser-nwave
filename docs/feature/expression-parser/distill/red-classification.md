@@ -1,6 +1,33 @@
 # RED Classification: expression-parser
 
-## Slice-03 (current — active-RED)
+## Slice-04 (current — active-RED)
+
+Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-04), 27 passed (slices 01-03 GREEN)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean; `uv run mypy --strict tests/acceptance` clean (steps typed `dict[str, object]`; `py.typed` marker added to the strict-typed package).
+Verdict: **all 10 RED-for-right-reason (MISSING_FUNCTIONALITY). Zero BROKEN. Zero SKIPPED. Zero born-green. Handoff to DELIVER unblocked.**
+
+Failure mechanism: the shipped slice-03 lexer rejects `^` as
+`ExpressionSyntaxError("unrecognised character '^'")` — the power operator is the missing
+functionality; every failure is a step-level `AssertionError` at the port boundary.
+
+| Scenario | Failure | Classification |
+|---|---|---|
+| A tower of powers is worked right to left | `AssertionError: formula was unexpectedly rejected: ExpressionSyntaxError("unrecognised character '^'")` | MISSING_FUNCTIONALITY ✅ |
+| The power is done before the multiplication | same | MISSING_FUNCTIONALITY ✅ |
+| A leading minus applies after the power | same | MISSING_FUNCTIONALITY ✅ |
+| Bracketing the minus makes it part of the base | same | MISSING_FUNCTIONALITY ✅ |
+| A negative exponent gives the reciprocal | same | MISSING_FUNCTIONALITY ✅ |
+| Zero to the power of zero is one | same | MISSING_FUNCTIONALITY ✅ |
+| A result too large to represent is refused | `AssertionError: expected ExpressionOverflowError, got ExpressionSyntaxError` | MISSING_FUNCTIONALITY ✅ |
+| An oversized result is refused even in the middle of a formula | same | MISSING_FUNCTIONALITY ✅ |
+| Zero raised to a negative power is mathematically undefined | `AssertionError: expected DomainError, got ExpressionSyntaxError` (OQ1 pin: `0 ^ -1` → DomainError per D15) | MISSING_FUNCTIONALITY ✅ |
+| A power missing its exponent is rejected where the exponent should be | `AssertionError: expected position 3, got 2` | MISSING_FUNCTIONALITY ✅ |
+
+GREEN = lexer emits `^` operator token; parser implements `power = primary ["^" unary]`
+(right-assoc, D18 grammar — dangling exponent rejected at end-of-input offset); evaluator
+applies `math.pow` with the D15 translation `{ValueError → DomainError, OverflowError →
+ExpressionOverflowError}`, `math.isfinite` check after every step, `0^0 = 1.0`.
+
+## Slice-03 (shipped d6f7e7c — GREEN, historical)
 
 Run: `uv run pytest tests/acceptance -q` — **10 failed (slice-03), 17 passed (slices 01-02 GREEN + 1 slice-03 born-green)**, 0 collection errors, 0 skipped. `uv run ruff check .` clean.
 Verdict: **10/11 RED-for-right-reason (MISSING_FUNCTIONALITY) + 1 ALREADY_SATISFIED regression pin. Zero BROKEN. Zero SKIPPED. Zero wrong-reason. Handoff to DELIVER unblocked.**

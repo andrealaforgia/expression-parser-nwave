@@ -11,7 +11,7 @@ from expression_parser.tokens import Token, TokenType
 
 _WHITESPACE = " \t"
 _DIGITS = "0123456789"
-_OPERATORS = "+-*/"
+_OPERATORS = "+-*/^"
 _BRACKETS = {"(": TokenType.LPAREN, ")": TokenType.RPAREN}
 
 

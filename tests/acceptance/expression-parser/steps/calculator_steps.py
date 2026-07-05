@@ -5,7 +5,9 @@ here when its slice enters). Driving-port-only: every step invokes the
 public API `expression_parser` (calculate / parse / evaluate) in-process.
 No production internals imported. Error binding per ADR-004:
 SPEC "SyntaxError" == ExpressionSyntaxError (0-based .position),
-SPEC "DivisionByZero" == DivisionByZeroError.
+SPEC "DivisionByZero" == DivisionByZeroError,
+SPEC "DomainError" == DomainError,
+SPEC "OverflowError" == ExpressionOverflowError.
 """
 
 from __future__ import annotations
@@ -15,7 +17,9 @@ from pytest_bdd import parsers, scenarios, then, when
 import expression_parser
 from expression_parser import (
     DivisionByZeroError,
+    DomainError,
     ExpressionError,
+    ExpressionOverflowError,
     ExpressionSyntaxError,
 )
 
@@ -23,12 +27,14 @@ scenarios(
     "../walking-skeleton.feature",
     "../milestone-2-arithmetic.feature",
     "../milestone-3-brackets-negation.feature",
+    "../milestone-4-powers.feature",
 )
 
 
 @when(parsers.parse('the developer calculates the formula "{formula}"'))
-def calculate_formula(outcome: dict, formula: str) -> None:
-    # covers: R1 R6 R7 R8 R9 R10 R12 R13 R14 R15 R16 R17 R25 R28 R29 R31 R32 R37 R38 R42
+def calculate_formula(outcome: dict[str, object], formula: str) -> None:
+    # covers: R1 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R25 R28 R29
+    # covers: R31 R32 R34 R35 R37 R38 R39 R40 R41 R42
     try:
         outcome["result"] = expression_parser.calculate(formula)
     except ExpressionError as error:
@@ -36,7 +42,7 @@ def calculate_formula(outcome: dict, formula: str) -> None:
 
 
 @when("the developer calculates an empty formula")
-def calculate_empty_formula(outcome: dict) -> None:
+def calculate_empty_formula(outcome: dict[str, object]) -> None:
     # covers: R27
     try:
         outcome["result"] = expression_parser.calculate("")
@@ -47,14 +53,14 @@ def calculate_empty_formula(outcome: dict) -> None:
 @when(
     parsers.parse('the developer parses the formula "{formula}" and then evaluates it')
 )
-def parse_then_evaluate(outcome: dict, formula: str) -> None:
+def parse_then_evaluate(outcome: dict[str, object], formula: str) -> None:
     # covers: R52 — parse and evaluate usable as separate steps
     expr = expression_parser.parse(formula)
     outcome["result"] = expression_parser.evaluate(expr)
 
 
 @then(parsers.parse("the result is exactly {expected:g}"))
-def result_is_exactly(outcome: dict, expected: float) -> None:
+def result_is_exactly(outcome: dict[str, object], expected: float) -> None:
     # covers: R1 R25 R52 — exact double via the public API, never an error
     assert "error" not in outcome, (
         f"formula was unexpectedly rejected: {outcome.get('error')!r}"
@@ -65,7 +71,7 @@ def result_is_exactly(outcome: dict, expected: float) -> None:
 
 
 @then(parsers.parse("the formula is rejected as invalid at position {position:d}"))
-def rejected_as_invalid_at(outcome: dict, position: int) -> None:
+def rejected_as_invalid_at(outcome: dict[str, object], position: int) -> None:
     # covers: R13 R16 R17 R27 R28 R29 R31 — typed syntax error with 0-based position
     error = outcome.get("error")
     assert error is not None, (
@@ -81,7 +87,7 @@ def rejected_as_invalid_at(outcome: dict, position: int) -> None:
 
 
 @then("the formula is rejected because of a division by zero")
-def rejected_division_by_zero(outcome: dict) -> None:
+def rejected_division_by_zero(outcome: dict[str, object]) -> None:
     # covers: R32 — typed DivisionByZeroError, never infinity or NaN
     error = outcome.get("error")
     assert error is not None, (
@@ -90,4 +96,31 @@ def rejected_division_by_zero(outcome: dict) -> None:
     )
     assert isinstance(error, DivisionByZeroError), (
         f"expected DivisionByZeroError, got {type(error).__name__}: {error}"
+    )
+
+
+@then("the formula is rejected because the result is too large")
+def rejected_overflow(outcome: dict[str, object]) -> None:
+    # covers: R34 — typed ExpressionOverflowError, never inf (D15 isfinite check)
+    error = outcome.get("error")
+    assert error is not None, (
+        f"formula was accepted (result={outcome.get('result')!r}) "
+        "but should have been rejected as too large"
+    )
+    assert isinstance(error, ExpressionOverflowError), (
+        f"expected ExpressionOverflowError, got {type(error).__name__}: {error}"
+    )
+
+
+@then("the formula is rejected as mathematically undefined")
+def rejected_domain_error(outcome: dict[str, object]) -> None:
+    # covers: R34 — DomainError; pins DESIGN Open Question 1: 0 ^ -1 ->
+    # math.pow ValueError -> DomainError per D15 (not overflow)
+    error = outcome.get("error")
+    assert error is not None, (
+        f"formula was accepted (result={outcome.get('result')!r}) "
+        "but should have been rejected as mathematically undefined"
+    )
+    assert isinstance(error, DomainError), (
+        f"expected DomainError, got {type(error).__name__}: {error}"
     )

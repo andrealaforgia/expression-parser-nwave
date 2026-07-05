@@ -28,3 +28,7 @@ Explore associativity with chained powers; the four-way interplay of `-` and `^`
 - `calculate("2 ^ 3 ^ 2")` must NOT return `64.0` (that would be silent left-associativity — a wrong value, worse than an error).
 
 ## Session log (append-only)
+
+| date | examiner | verdict | observations |
+|---|---|---|---|
+| 2026-07-05 | nw-user-examiner | PASS | All 5 positive oracle rows passed: right-associativity (512.0), negation precedence (-4.0), parentheses override (4.0), negative exponent (0.125), 0^0 convention (1.0). All 3 negative rows held: overflow raises ExpressionOverflowError (not inf), overflow in expression raises error, left-associativity confirmed not returned. |

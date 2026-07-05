@@ -10,6 +10,6 @@ import pytest
 
 
 @pytest.fixture
-def outcome() -> dict:
+def outcome() -> dict[str, object]:
     """Carries the observable outcome (result or typed error) between steps."""
     return {}

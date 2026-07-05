@@ -40,7 +40,7 @@ Source spec (SSOT): `/Users/andrealaforgia/dev/personal/nwave-relay-expression-p
 | slice-01 | Developer passes a plain number string to `calculate` and gets the exact double back; empty or garbage input raises `SyntaxError` with a 0-based position — proving the full lexer → parser → evaluator pipeline works end-to-end | shipped | @walking-skeleton | First end-to-end vertical through all three pipeline stages; thin value accepted; every later slice extends this proven spine |
 | slice-02 | Developer computes everyday `+ - * /` formulas and gets textbook answers — precedence (`1 + 2 * 3` = 7) and left-associativity (`10 - 2 - 3` = 5) hold; `1 / 0` raises `DivisionByZero`, never Infinity | shipped | | Ordered second: keystone abstraction — precedence-climbing grammar (expression/term levels) that slices 3-5 hook into; highest everyday value |
 | slice-03 | Developer controls evaluation order with brackets (`(1 + 2) * 3` = 9) and negates any value including `--3` = 3; unary plus and empty brackets `()` are rejected as `SyntaxError` | shipped | | Ordered third: extends the grammar with `primary`/`unary` levels that slice-04 (power) and slice-05 (function-call brackets) depend on |
-| slice-04 | Developer raises powers with predictable results — right-associativity (`2 ^ 3 ^ 2` = 512), `-2 ^ 2` = -4, `2 ^ -3` = 0.125, `0 ^ 0` = 1; a non-finite result (`10 ^ 1000`) raises `OverflowError`, never inf | pending | | Ordered fourth: requires unary negation from slice-03 to express the `-2^2` vs `2^-3` precedence contract; completes the operator set |
+| slice-04 | Developer raises powers with predictable results — right-associativity (`2 ^ 3 ^ 2` = 512), `-2 ^ 2` = -4, `2 ^ -3` = 0.125, `0 ^ 0` = 1; a non-finite result (`10 ^ 1000`) raises `OverflowError`, never inf | shipped | | Ordered fourth: requires unary negation from slice-03 to express the `-2^2` vs `2^-3` precedence contract; completes the operator set |
 | slice-05 | Developer calls `SQRT`/`ABS`/`CEIL`/`FLOOR` in any letter case and composes them (`SQRT(ABS(-16))` = 4); `SQRT(-1)` raises `DomainError`, unknown names raise `SyntaxError`; adding a new one-arg function is a one-line registry change | pending | | Ordered fifth: reuses bracket grouping from slice-03 for argument syntax; introduces the extensibility registry once the core grammar is stable |
 | slice-06 | Developer feeds decimals and leading-dot literals, any whitespace variant, and inputs up to 10 000 chars / 100 nesting levels — getting identical results or position-accurate typed errors in well under 10 ms per 1 000 chars, never a crash or stack overflow | pending | | Ordered last: hardening across the complete language; NFR limits and position accuracy are only meaningful once all constructs from slices 1-5 exist |
 
@@ -351,6 +351,23 @@ Error-path ratio slice-02: 4/10 (40%, mandate met). Position pins (DISTILL-owned
 | A division that only becomes zero inside brackets is still refused | `@slice-03 @error @covers-R32 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
 
 Error-path ratio slice-03: 5/11 (45%, mandate met). Position pins (same convention): `()` → 1 (the `)` found where content was expected, its own offset); `(1` → 2 (end of input, where `)` was expected); `(1 + 2) + 3)` → 11 (trailing `)`, its own offset); `+3` → 0. Unary-vs-power precedence (`-2 ^ 2`) intentionally NOT tested here — R11 is slice-04 scope. Born-green note: the `+3` scenario (R13) passed at authoring — the shipped slice-02 grammar already rejects a leading plus at position 0 as a structural byproduct ("expected a number"); kept as a permanent regression pin (not skipped, nothing to implement for it).
+
+**Slice-04** (`milestone-4-powers.feature`, active-RED 10/10): file-level `@feature-expression-parser @acceptance` per the hardened tag contract.
+
+| Scenario | Tags | Real-Surface Binding |
+|---|---|---|
+| A tower of powers is worked right to left | `@slice-04 @covers-R41 @covers-R5 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| The power is done before the multiplication | `@slice-04 @covers-R5 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A leading minus applies after the power | `@slice-04 @covers-R39 @covers-R11 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Bracketing the minus makes it part of the base | `@slice-04 @covers-R11 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A negative exponent gives the reciprocal | `@slice-04 @covers-R40 @covers-R11 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Zero to the power of zero is one | `@slice-04 @covers-R35 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A result too large to represent is refused | `@slice-04 @error @covers-R34 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| An oversized result is refused even in the middle of a formula | `@slice-04 @error @covers-R34 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| Zero raised to a negative power is mathematically undefined | `@slice-04 @error @covers-R34 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+| A power missing its exponent is rejected where the exponent should be | `@slice-04 @error @covers-R29 @contract-shape:pure-function` | `expression_parser.calculate` public API, in-process |
+
+Error-path ratio slice-04: 4/10 (40%, mandate met). **DESIGN Open Question 1 PINNED**: `0 ^ -1` → `DomainError` (math.pow raises ValueError → DomainError per the D15 translation table; mathematically an infinite result, but the D15 mapping is the contract — the "Zero raised to a negative power is mathematically undefined" scenario is the pin). Position pin: `2 ^` → 3 (end of input, where the exponent was expected — same convention as `2 +`). Steps housekeeping: `outcome` fixture + all step params typed `dict[str, object]`; `src/expression_parser/py.typed` marker added (package is D17 strict-typed) → `uv run mypy --strict tests/acceptance` fully clean.
 
 ## Wave: DISTILL / [REF] WS Strategy
 
