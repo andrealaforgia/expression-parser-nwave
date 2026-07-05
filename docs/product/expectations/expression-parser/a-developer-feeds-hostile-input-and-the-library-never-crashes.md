@@ -7,6 +7,7 @@ An application developer throws messy, huge, and hostile input at the library �
 ## Preconditions & start recipe
 
 - Library importable in a scratch script or REPL; ability to build long strings programmatically (e.g. `"(" * 99 + "1" + ")" * 99`).
+- The library's errors are its own `ExpressionError` family by design (ADR-004) — they are NOT Python's builtin `SyntaxError`/`OverflowError`; catch `ExpressionError` for the whole family.
 - Recipe: `calculate(".5")`, `calculate("3.14")`, `calculate("1 . 5")`, `calculate("1+2")` vs `calculate("1 + 2")` vs tab-separated variant, `calculate("(" * 99 + "1" + ")" * 99)`, `calculate("(" * 150 + "1" + ")" * 150)`, timed `calculate(<~1 000-char valid chain like "1+2+3+...">)`.
 
 ## Charter (what to explore)
@@ -20,11 +21,11 @@ Explore literal edges (leading dot, trailing dot, split number); whitespace inva
 - `calculate("1+2")`, `calculate("1 + 2")`, and `calculate("1\t+\t2")` all → exactly `3.0` (SPEC §2.6/§7.4).
 - 99-deep nested `(...(1)...)` → `1.0` with a normal return, no stack error surfaced.
 - A ~1 000-character valid expression returns its correct result in well under 10 ms of wall clock (SPEC §6).
-- `calculate("1 + @ + 2")` → `SyntaxError` whose position is exactly the offset of `@` (position 4).
+- `calculate("1 + @ + 2")` → raises `ExpressionSyntaxError` (an `ExpressionError` subclass) whose 0-based `.position` is exactly the offset of `@` (position 4).
 
 **Negative (must NOT happen):**
-- `calculate("1 . 5")` must NOT return `1.5` — whitespace inside a number is a `SyntaxError` (SPEC §2.6).
-- A 150-deep or 10 001-char input must NOT crash the process or raise a raw stack-overflow/recursion error — the only acceptable failure is a typed `SyntaxError` ("expression too complex", SPEC §6).
+- `calculate("1 . 5")` must NOT return `1.5` — whitespace inside a number is an `ExpressionSyntaxError` (SPEC §2.6).
+- A 150-deep or 10 001-char input must NOT crash the process or raise a raw stack-overflow/recursion error — the only acceptable failure is a typed `ExpressionSyntaxError` ("expression too complex", SPEC §6), NOT Python's builtin `RecursionError` or `SyntaxError`.
 - No input in this charter — or any input at all — may make `calculate` return `NaN` or `±Infinity` (SPEC §7.3).
 - The 1 000-char expression must NOT take anywhere near 10 ms or show super-linear slowdown when doubled in length.
 

@@ -2,11 +2,12 @@
 
 ## Intent
 
-An application developer overrides precedence with brackets and negates values (including double negation), and every malformed bracket or unsupported unary plus is refused with a positioned SyntaxError. (Slice 03.)
+An application developer overrides precedence with brackets and negates values (including double negation), and every malformed bracket or unsupported unary plus is refused with a positioned typed syntax error. (Slice 03.)
 
 ## Preconditions & start recipe
 
 - Library importable in a scratch script or REPL.
+- The library's errors are its own `ExpressionError` family by design (ADR-004) — they are NOT Python's builtin `SyntaxError`/`OverflowError`; catch `ExpressionError` for the whole family.
 - Recipe: `calculate("(1 + 2) * 3")`, `calculate("-3")`, `calculate("--3")`, `calculate("-(2 + 1)")`, `calculate("1 / (2 - 2)")`, `calculate("+3")`, `calculate("()")`, `calculate("(1")`.
 
 ## Charter (what to explore)
@@ -20,11 +21,11 @@ Explore bracket grouping against precedence (same tokens, different bracketing, 
 - `calculate("-3")` → `-3.0`; `calculate("--3")` → `3.0` (SPEC §2.3).
 - `calculate("-(2 + 1)")` → `-3.0`.
 - `calculate("((((5))))")` → `5.0` (arbitrary nesting).
-- `calculate("(1")` and `calculate("1)")` → `SyntaxError` with correct position.
+- `calculate("(1")` and `calculate("1)")` → raise `ExpressionSyntaxError` (an `ExpressionError` subclass) with correct 0-based `.position`.
 
 **Negative (must NOT happen):**
-- `calculate("1 / (2 - 2)")` must NOT return `Infinity` or any number — computed zero divisor must raise `DivisionByZero` (SPEC §4.2).
-- `calculate("+3")` must NOT return `3.0` — unary plus is a `SyntaxError` (SPEC §2.3).
-- `calculate("()")` must NOT return 0 or be treated as empty — `SyntaxError` (SPEC §2.4).
+- `calculate("1 / (2 - 2)")` must NOT return `Infinity` or any number — computed zero divisor must raise `DivisionByZeroError` (SPEC §4.2 `DivisionByZero`, per ADR-004).
+- `calculate("+3")` must NOT return `3.0` — unary plus is an `ExpressionSyntaxError` (SPEC §2.3).
+- `calculate("()")` must NOT return 0 or be treated as empty — `ExpressionSyntaxError` (SPEC §2.4).
 
 ## Session log (append-only)

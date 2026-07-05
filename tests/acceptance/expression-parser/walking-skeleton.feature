@@ -1,4 +1,4 @@
-@feature-expression-parser
+@feature-expression-parser @acceptance
 Feature: Formula string returns a number (slice-01, walking skeleton)
   A developer passes an arithmetic formula as text to the calculator and
   receives the exact numeric result back, or a precise rejection pointing

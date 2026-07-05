@@ -1,2 +1,8 @@
 workflow:
   mode: atdd_pure
+atdd_pure:
+  # Ceiling raised from default 3: spec-conformance feature — each slice's ATs
+  # bind 1:1 to SPEC requirement rows / worked-example tables (52 rows over 6
+  # DISCUSS-validated slices, ~6-12 ATs per slice). Re-slicing to 3-AT slices
+  # would fragment the validated plan into ~17 value-less sub-slices.
+  carpaccio_slice_max: 13

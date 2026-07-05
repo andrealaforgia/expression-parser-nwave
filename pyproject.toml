@@ -10,6 +10,10 @@ dev = [
     "pytest>=8.3",
     "pytest-bdd>=8.1",
     "hypothesis>=6.130",
+    "pytest-cov>=6.0",
+    "ruff>=0.11",
+    "mypy>=1.15",
+    "import-linter>=2.3",
 ]
 
 [build-system]
@@ -25,4 +29,35 @@ testpaths = ["tests"]
 python_files = ["test_*.py", "*_steps.py"]
 filterwarnings = [
     "ignore::pytest.PytestUnknownMarkWarning",
+]
+# Contract-suite markers (DES contract gate collects -m "unit or integration
+# or acceptance"; pytest-bdd projects Gherkin tags into markers)
+markers = [
+    "acceptance: acceptance test (pytest-bdd AT, DES contract suite)",
+    "unit: unit test (DES contract suite)",
+    "integration: integration test (DES contract suite)",
+]
+
+[tool.ruff]
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.mypy]
+python_version = "3.12"
+
+[tool.importlinter]
+root_packages = ["expression_parser"]
+
+# D17 layers: api -> {parser, evaluator, printer} -> {lexer, ast_nodes,
+# functions} -> {tokens, errors}. printer/functions are optional until
+# their owning slices (05/06) create them.
+[[tool.importlinter.contracts]]
+name = "Pipeline layers (D17)"
+type = "layers"
+containers = ["expression_parser"]
+layers = [
+    "api",
+    "parser : evaluator : (printer)",
+    "lexer : ast_nodes : (functions)",
+    "tokens : errors",
 ]
